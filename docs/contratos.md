@@ -198,3 +198,99 @@
 
 ### Ambiguidade da carga `NULL`
 `pilha_topo` e `pilha_desempilhar` devolvem `NULL` para pilha vazia; portanto, uma carga `NULL` empilhada seria indistinguível de "pilha vazia". Por isso as cargas devem ser não nulas. A pilha não valida isso (decisão da M06, mesma ambiguidade da M04), e a lista continua aceitando `NULL`.
+
+## M07 — Histórico e navegação (`include/player.h`, `src/player.c`)
+
+### player_criar
+- Nome e assinatura: `t_player *player_criar(void)`
+- Pré-condições: nenhuma.
+- Pós-condições: controlador sem música atual e com duas pilhas (histórico e avanço) vazias.
+- Valor de retorno em sucesso/falha: ponteiro para o controlador; `NULL` se faltar memória. Se a segunda pilha falhar, a primeira e o controlador são liberados (nada fica pela metade).
+- Quem aloca/libera a memória: aloca a struct e as duas pilhas; quem recebe libera com `player_destruir`.
+- Custo: O(1).
+- Invariantes preservadas: `atual == NULL` e as duas pilhas vazias.
+- Testes associados: `missoes/M07/test_m07.c`, `tests/test_player.c`.
+
+### player_reproduzir
+- Nome e assinatura: `int player_reproduzir(t_player *p, t_musica *m)`
+- Pré-condições: `p` e `m` não nulos. A música continua válida enquanto o player a referenciar.
+- Pós-condições: `m` é a atual. Se havia atual diferente de `m`, ela foi empilhada no histórico; o avanço foi esvaziado. A primeira reprodução não empilha `NULL`. Se `m` for a mesma referência da atual, nada muda (o avanço é preservado).
+- Valor de retorno em sucesso/falha: `1` no sucesso (inclusive mesma música); `0` se `p == NULL`, `m == NULL` ou se empilhar falhar (estado anterior intacto, pois a atual só é trocada depois do empilhamento).
+- Quem aloca/libera a memória: só os nós das pilhas; as músicas nunca são alocadas nem liberadas pelo player.
+- Custo: O(k), k = tamanho do avanço (esvaziá-lo); O(1) se o avanço está vazio ou a música é a mesma.
+- Invariantes preservadas: pilhas sem `NULL`; atual não nula depois de uma reprodução bem-sucedida.
+- Testes associados: `navegacao`, `invalidos` (M07); `tabela_do_enunciado`, `mesma_musica_preserva_avanco`, `repeticao_no_historico` (próprio).
+
+### player_anterior
+- Nome e assinatura: `int player_anterior(t_player *p)`
+- Pré-condições: `p` não nulo.
+- Pós-condições: se o histórico não estava vazio, a atual foi para o avanço e o topo do histórico é a nova atual. Senão, nada muda.
+- Valor de retorno em sucesso/falha: `1` se voltou; `0` se `p == NULL`, histórico vazio ou empilhar falhar (nada alterado: consulta o topo, empilha no avanço e só então desempilha o histórico).
+- Quem aloca/libera a memória: apenas um nó da pilha de destino; nenhuma música.
+- Custo: O(1).
+- Invariantes preservadas: a soma das entradas do histórico e do avanço é a mesma (a atual muda de lado); sem `NULL` nas pilhas.
+- Testes associados: `navegacao`, `independentes` (M07); `longa_navegacao` (próprio).
+
+### player_avancar
+- Nome e assinatura: `int player_avancar(t_player *p)`
+- Pré-condições, pós-condições e retorno: simétricos a `player_anterior`, com o avanço como origem e o histórico como destino.
+- Custo: O(1).
+- Testes associados: os mesmos de `player_anterior`.
+
+### player_atual
+- Nome e assinatura: `t_musica *player_atual(const t_player *p)`
+- Pré-condições: nenhuma. Pós-condições: não altera o controlador.
+- Valor de retorno: a referência atual, ou `NULL` se não há música ou `p == NULL`.
+- Custo: O(1).
+
+### player_destruir
+- Nome e assinatura: `void player_destruir(t_player *p)`
+- Pré-condições: nenhuma (aceita `NULL`, sem efeito).
+- Pós-condições: libera as duas pilhas (com callback `NULL`) e o controlador. **Nunca libera músicas**: elas pertencem à biblioteca ou ao chamador e continuam válidas.
+- Custo: O(n), n = total de entradas nas duas pilhas.
+- Testes associados: `invalidos` (M07); `posse_das_musicas` (próprio, com músicas no heap sob ASan).
+
+### Referências emprestadas e exclusão
+O player guarda apenas ponteiros. Excluir uma música enquanto o player a referencia deixa referência pendente; a exclusão segura (retirar a música do player antes de liberar) é tarefa de missão posterior. A mesma música pode aparecer em várias posições do histórico. Cargas `NULL` não são armazenadas nas pilhas de navegação.
+
+## M08 — Fila e revisão da LSE (`include/fila.h`, `src/fila.c`, `src/lse.c`)
+
+### fila_criar
+- Nome e assinatura: `t_fila *fila_criar(void)`
+- Pré-condições: nenhuma. Pós-condições: fila vazia com lista vazia dentro.
+- Valor de retorno: ponteiro para a fila; `NULL` se faltar memória (se `lse_criar` falhar, a struct da fila é liberada antes).
+- Quem aloca/libera: aloca a struct e (via `lse_criar`) a lista; quem recebe libera com `fila_destruir`.
+- Custo: O(1). Testes: `missoes/M08/test_m08.c` (`fifo`), `tests/test_fila.c`.
+
+### fila_enfileirar
+- Nome e assinatura: `int fila_enfileirar(t_fila *fila, void *carga)`
+- Pré-condições: `fila` válida; carga não nula (ver ambiguidade abaixo).
+- Pós-condições: a carga é a última da fila; as demais mantêm a ordem. Guarda o ponteiro, sem copiar.
+- Retorno: `1` no sucesso; `0` se `fila == NULL` ou faltar memória (fila intacta).
+- Custo: **O(1)** (O(n) antes da otimização do `fim` da LSE).
+- Testes: `fifo`, `intercalado`, `muitos`.
+
+### fila_desenfileirar
+- Nome e assinatura: `void *fila_desenfileirar(t_fila *fila)`
+- Pós-condições: remove a frente e devolve a carga **sem liberá-la** (quem retira passa a ser dono).
+- Retorno: a carga da frente; `NULL` se a fila estiver vazia ou for `NULL`.
+- Custo: O(1). Testes: `fifo`, `propriedade`, `intercalado`.
+
+### fila_frente
+- Nome e assinatura: `void *fila_frente(const t_fila *fila)`
+- Pós-condições: não remove nada. Retorno: a carga da frente; `NULL` se vazia ou `NULL`.
+- Custo: O(1).
+
+### fila_destruir
+- Nome e assinatura: `void fila_destruir(t_fila *fila, void (*destruir_carga)(void *))`
+- Pré-condições: nenhuma (aceita `NULL`, sem efeito).
+- Pós-condições: libera lista e fila. As cargas restantes só são liberadas se `destruir_carga != NULL` (e só vale se a fila for a dona delas); com `NULL`, continuam com quem as criou.
+- Custo: O(n), sem contar o callback. Testes: `propriedade`, `destruir_com_restantes`.
+
+### Ambiguidade da carga `NULL`
+Mantida a política da LSE: `NULL` como carga se confunde com "fila vazia" em `fila_frente`/`fila_desenfileirar`. A fila não valida isso; os testes usam cargas não nulas.
+
+### Revisão da LSE na M08 (sem mudar a API nem os contratos anteriores)
+- `lse_inserir_fim` agora é **O(1)** (usa `fim`); contrato idêntico ao da M04: `1` no sucesso, `0` se `lista == NULL` ou `malloc` falhar, lista intacta em falha.
+- Invariantes sobre `fim`: vazia ⇒ `inicio == fim == NULL`; um nó ⇒ `inicio == fim`; não vazia ⇒ `fim->prox == NULL`. `lse_inserir_inicio`, `lse_inserir_ordenado`, `lse_remover_inicio` e `lse_remover` foram revistas para mantê-los (detalhes em `docs/arquitetura.md`).
+- Testes associados: `missoes/M08/test_m08.c` (`lista_mista`), `tests/test_lse_fim.c`, regressão M03 a M06.

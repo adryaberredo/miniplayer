@@ -5,23 +5,26 @@ Projeto integrador progressivo, em duplas, em C. Reprodução **simulada**.
 `make` e `./build/miniplayer`.
 
 ## Testes
-`make test`. **ATENÇÃO:** os testes estão preparados para falhar até que os stubs sejam implementados. Isso é intencional. Comece com `make build/test_musica && ./build/test_musica`.
+`make test`. Os testes de M01 a M08 passam; `miniplayer.c` (M09 em diante) ainda é stub. Para rodar um teste isolado: `make build/test_musica && ./build/test_musica`.
 
 ## Estado atual
-- **M02, M03, M04, M05 e M06 concluídas:**
-  - Lista (`src/lse.c`): `lse_criar/tamanho/primeiro/destruir`, `lse_inserir_inicio`, `lse_percorrer`, `lse_inserir_fim`, `lse_buscar`, `lse_remover`, `lse_remover_inicio` e `lse_inserir_ordenado`.
-  - Pilha (`src/pilha.c`): `pilha_criar`, `pilha_empilhar`, `pilha_desempilhar`, `pilha_topo` e `pilha_destruir`, feitas por composição com a LSE (o topo é o início da lista).
-  - Rode `make test_missoes` (ou `make test_m02`, `make test_m03`, `make test_m04`, `make test_m05`, `make test_m06`); `test_lse` e `test_pilha` também passam.
-- `test_fila` segue falhando de propósito até a missão correspondente (M08).
+- **M02 a M08 concluídas:**
+  - Lista (`src/lse.c`): `lse_criar/tamanho/primeiro/destruir`, `lse_inserir_inicio`, `lse_percorrer`, `lse_inserir_fim` (O(1), com ponteiro `fim` privado desde a M08), `lse_buscar`, `lse_remover`, `lse_remover_inicio` e `lse_inserir_ordenado`.
+  - Pilha (`src/pilha.c`): `pilha_criar`, `pilha_empilhar`, `pilha_desempilhar`, `pilha_topo` e `pilha_destruir`, por composição com a LSE (o topo é o início da lista).
+  - Controlador (`src/player.c`, M07): `player_criar`, `player_reproduzir`, `player_anterior`, `player_avancar`, `player_atual` e `player_destruir`, com duas pilhas independentes (histórico e avanço). O player só referencia as músicas, nunca as libera.
+  - Fila (`src/fila.c`, M08): `fila_criar`, `fila_enfileirar`, `fila_desenfileirar`, `fila_frente` e `fila_destruir`, por composição com a LSE (frente = início, fim da fila = fim da lista).
+  - Rode `make test_missoes` (ou `make test_m02` ... `make test_m08`). `make test` roda os testes unitários: `test_musica`, `test_lse`, `test_lse_fim`, `test_pilha`, `test_fila` e `test_player`.
+- Próxima: M09 (integração da fila com o player e simulação em `miniplayer.c`).
 - Como executar (a partir da pasta `miniplayer/`): `make build/test_musica && ./build/test_musica`.
 
 ## Contratos
 - `void *carga` é genérico; a lista não conhece `t_musica`.
 - A lista possui os nós, **não** as cargas, salvo quando `lse_destruir` recebe callback destruidor.
 - Remover devolve a carga e libera apenas o nó.
-- Pilha e fila reutilizam `lse_*`, sem manipular `t_elem`.
+- Pilha e fila reutilizam `lse_*`, sem manipular `t_elem`; o player usa só `pilha_*`.
 - Biblioteca possui as músicas; histórico e fila só as referenciam.
 - Antes de liberar uma música, remover referências a ela de fila e histórico.
+- O player (M07) guarda só ponteiros para músicas e `player_destruir` nunca as libera. A fila devolve a carga em `fila_desenfileirar` sem liberar; `fila_destruir(fila, NULL)` libera só nós.
 - A pilha guarda só o ponteiro da carga, sem copiá-la; `pilha_desempilhar` devolve a carga sem liberar. `pilha_destruir(pilha, NULL)` libera apenas nós, lista e pilha, e é o que o histórico deve usar, pois as músicas pertencem à biblioteca.
 
 ## Como documentar

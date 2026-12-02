@@ -105,3 +105,25 @@
 - Comandos: `make test_m06`; regressão: `make test_missoes`. Verificação extra com `-fsanitize=address,undefined`, sem erros nem vazamentos.
 - Complexidade: empilhar, desempilhar e topo são O(1) e destruir é O(n); conferido pela leitura de `src/pilha.c`, que só chama `lse_inserir_inicio`, `lse_remover_inicio`, `lse_primeiro` e `lse_destruir`.
 - Problemas: ao esquecer o `free` da struct em `pilha_destruir`, o `test_m06` ainda passou (as asserções não detectam vazamento), mas o `leaks` acusou memória não liberada. Corrigido com o `free(p)` depois de `lse_destruir`; o teste e a verificação de vazamentos foram repetidos sem problemas.
+
+## M07 — Casos-limite e memória
+- Estrutura vazia: `anterior`/`avançar` devolvem 0 sem criar atual (`navegacao`); `player_atual` é `NULL` antes de reproduzir; criar e destruir logo em seguida (`invalidos`).
+- Um elemento: depois de uma única reprodução, `anterior` devolve 0 (`navegacao`).
+- Entradas inválidas: controlador `NULL` em todas as operações; `player_reproduzir(p, NULL)` devolve 0 e não altera a atual (`invalidos`); `player_destruir(NULL)`.
+- Mesma música: sucesso sem alteração e preserva o avanço (`navegacao`, `mesma_musica_preserva_avanco`). Repetição em posições diferentes do histórico: `repeticao_no_historico`. Ramificação (reproduzir após voltar descarta o avanço): `navegacao`, `tabela_do_enunciado`.
+- Instâncias independentes: `independentes`. Posse das músicas: `posse_das_musicas` (músicas no heap continuam válidas após `player_destruir`; ASan não acusa).
+- Falha de alocação: não simulada. A ordem das operações garante estado intacto: consulta o topo, empilha no destino e só então desempilha a origem; em `reproduzir`, empilha a atual antes de trocar `atual` e esvaziar o avanço. Conferido lendo `src/player.c`.
+- Comandos: `make test_m07`, `make test_missoes`, `make test`. Verificação extra com `-fsanitize=address,undefined`, sem erros nem vazamentos.
+- Complexidade (por leitura do código): `anterior`/`avançar` O(1); `reproduzir` O(k) com k = tamanho do avanço; `destruir` O(n).
+
+## M08 — Casos-limite e memória
+- Fila vazia: `fila_frente` e `fila_desenfileirar` devolvem `NULL` (`fifo`); reuso depois de esvaziar (`fifo`, `intercalado`).
+- Um elemento: enfileirar e desenfileirar um item, repetido duas vezes (`fifo`).
+- Entradas inválidas: `fila_enfileirar(NULL, ...)` devolve 0; `fila_frente(NULL)` e `fila_desenfileirar(NULL)` devolvem `NULL`; `fila_destruir(NULL, NULL)` (`fifo`).
+- Propriedade da carga: `fila_desenfileirar` não libera; `fila_destruir(f, callback)` libera só as restantes (`propriedade` com 1 liberação; `destruir_com_restantes` com 2).
+- Volume: 1000 itens em ordem FIFO (`muitos`).
+- Ponteiro `fim` da LSE: `lista_mista` (M08) e `tests/test_lse_fim.c` (remover o único nó, remover o último por chave, `inserir_inicio` em lista vazia, `inserir_ordenado` no fim e em empates, sequência longa contra um modelo em vetor).
+- Validação dos testes (defeitos injetados e detectados por `test_lse_fim` e `test_m08`): não zerar `fim` em `lse_remover_inicio`; não recuar `fim` em `lse_remover`; não atualizar `fim` em `lse_inserir_fim`, `lse_inserir_inicio` ou `lse_inserir_ordenado`.
+- Falha de alocação: não simulada; o nó é alocado antes de qualquer ligação, então a lista (e o `fim`) ficam intactos (conferido lendo `src/lse.c`). `fila_criar` libera a struct se `lse_criar` falhar.
+- Comandos: `make test_m08`, `make test_missoes` (M02–M08), `make test`. Verificação extra com `-fsanitize=address,undefined`, sem erros nem vazamentos.
+- Complexidade: `fila_enfileirar` passou de O(n) para O(1) (justificado por inspeção: `lse_inserir_fim` não tem laço); `desenfileirar`/`frente` O(1); `destruir` O(n).

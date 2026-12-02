@@ -100,3 +100,72 @@ MiniPlayer → (LSE, Pilha, Fila) → LSE → t_elem interno.
 - **Criação sem sobras:** se `lse_criar` falhar depois do `malloc` da pilha, a pilha é liberada antes de devolver `NULL`.
 - **Custos:** `pilha_criar`, `pilha_empilhar`, `pilha_desempilhar` e `pilha_topo` são O(1); `pilha_destruir` é O(n), sem contar o callback. A pilha não precisa de ponteiro `fim`; a decisão sobre ele continua na M08.
 - **Carga `NULL`:** não usada, porque se confundiria com pilha vazia (ver `docs/contratos.md`).
+
+## M07 — Histórico e navegação (`include/player.h`, `src/player.c`)
+- **Composição de duas pilhas.** `struct player { t_musica *atual; t_pilha *historico; t_pilha *avanco; }` fica privada em `player.c`. O controlador usa só a interface pública de `pilha.h`; não conhece nós nem a lista interna, e a LSE continua sem saber o que é `t_musica`.
+  ```
+  historico (topo = tocada logo antes)   atual   avanco (topo = para onde "avançar" vai)
+  ```
+- **Fluxo das operações** (pilhas da base para o topo):
+  ```
+  reproduzir X (X != atual):  historico.push(atual); atual = X; avanco = vazio
+  anterior:                   avanco.push(atual);    atual = historico.pop()
+  avancar:                    historico.push(atual); atual = avanco.pop()
+  ```
+- **Exemplo** (igual ao do enunciado): A, B, C → `anterior` → `anterior` → `avançar` → D.
+  ```
+  Reproduzir A   - | A | -
+  Reproduzir B   A | B | -
+  Reproduzir C   A,B | C | -
+  Anterior       A | B | C
+  Anterior       - | A | C,B
+  Avançar        A | B | C
+  Reproduzir D   A,B | D | -      (o avanço C foi descartado: ramificação)
+  ```
+- **Invariantes:** (1) as pilhas nunca guardam `NULL`; (2) se `atual == NULL`, as duas pilhas estão vazias (só há histórico depois da primeira reprodução); (3) o player nunca libera músicas, só guarda ponteiros emprestados.
+- **Ordem das operações e falha de alocação.** Em `anterior`/`avancar`, o topo da origem é só *consultado* (`pilha_topo`), a atual é empilhada no destino e **só depois** o topo da origem é removido. Se `pilha_empilhar` falhar (memória), nada foi alterado. Em `reproduzir`, a atual é empilhada antes de trocar `atual` e esvaziar o avanço, pelo mesmo motivo.
+- **Referências compartilhadas.** A biblioteca (ou o chamador) é dona das músicas; histórico, avanço e atual só referenciam. Antes de excluir uma música da biblioteca será preciso retirá-la do player (exclusão segura, missão posterior), senão sobra ponteiro pendente. A mesma música pode aparecer em várias posições do histórico (A, B, A, ...), pois cada entrada é uma referência independente.
+- **Custos:** `player_anterior` e `player_avancar` são O(1) (uma consulta, um empilhar e um desempilhar, todos O(1)). `player_reproduzir` é O(1) para empilhar, mas esvaziar o avanço custa O(k), com k = tamanho do avanço; é o custo de descartar a ramificação. `player_destruir` é O(n) no total de entradas das duas pilhas. A repetição da mesma música é O(1) e não altera nada.
+
+## M08 — Fila e otimização da LSE (`include/fila.h`, `src/fila.c`, `src/lse.c`)
+- **Etapa A — fila por composição.** `struct fila { t_lse *lista; }` privada em `fila.c`. A frente da fila é o início da lista e o fim da fila é o fim da lista:
+  ```
+  fila_criar        -> lse_criar
+  fila_enfileirar   -> lse_inserir_fim
+  fila_desenfileirar-> lse_remover_inicio
+  fila_frente       -> lse_primeiro
+  fila_destruir     -> lse_destruir (+ free da fila)
+  ```
+- **Atividade 1 — desenho** (fila A, B, C; duas retiradas; uma inserção D):
+  ```
+  inicial:        frente -> [A] -> [B] -> [C] -> NULL
+  desenfileirar:  devolve A;  frente -> [B] -> [C]
+  desenfileirar:  devolve B;  frente -> [C]
+  enfileirar D:   frente -> [C] -> [D] -> NULL
+  ```
+  Ordem de saída restante: C, D (primeiro a entrar, primeiro a sair).
+- **Etapa B — ponteiro `fim` na LSE.** `struct lse` ganhou `t_elem *fim` (continua privado em `lse.c`; `lse.h` não mudou). Antes, `lse_inserir_fim` percorria os n nós até o último: **O(n)**, e a fila herdaria esse custo em `enfileirar`. Agora liga o novo nó direto em `fim->prox` e atualiza `fim`: **O(1)**, sem nenhum laço. Por inspeção do código: `lse_inserir_fim` não tem `while`/`for`, só um teste de lista vazia e duas atribuições.
+- **Invariantes da LSE** (documentados em `lse.c`): vazia ⇒ `inicio == NULL`, `fim == NULL`, `tamanho == 0`; não vazia ⇒ `inicio` e `fim` não nulos, `fim` alcançável a partir de `inicio`, `fim->prox == NULL`, nós == `tamanho`; um nó ⇒ `inicio == fim`.
+- **Revisão de todas as operações que alteram a estrutura:**
+
+  | Operação | O que muda em `fim` |
+  |---|---|
+  | `lse_criar` | `fim = NULL` |
+  | `lse_inserir_inicio` | se a lista estava vazia, `fim = novo` |
+  | `lse_inserir_fim` | `fim->prox = novo` (ou `inicio = novo` se vazia) e `fim = novo` |
+  | `lse_inserir_ordenado` | se não há nó seguinte (`atual == NULL`), `fim = novo`; cobre lista vazia, fim e empates (o novo vai depois dos iguais) |
+  | `lse_remover_inicio` | se a lista ficou vazia, `fim = NULL` |
+  | `lse_remover` | se removeu o último nó, `fim = anterior` (vira `NULL` se era o único) |
+  | `lse_destruir` | libera tudo; não precisa tocar em `fim` |
+  | falhas de `malloc` | o nó é alocado antes de qualquer ligação: lista (e `fim`) intactos |
+- **Custos (antes → depois):**
+
+  | Operação | Antes | Depois |
+  |---|---|---|
+  | `fila_enfileirar` | O(n) | O(1) |
+  | `fila_desenfileirar` / `fila_frente` | O(1) | O(1) |
+  | `lse_inserir_ordenado` / `lse_remover` (pior caso) | O(n) | O(n) |
+  | `fila_destruir` | O(n) | O(n) |
+
+  O ponteiro extra custa O(1) de espaço por lista. Testes funcionais não provam complexidade: a justificativa é a leitura do código.
+- **Integração da fila com o player:** fica para a M09; `player.c` ainda não usa `fila.h`.

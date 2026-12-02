@@ -6,10 +6,15 @@ typedef struct elem {
     void *carga;
     struct elem *prox;
 } t_elem;
+/* Invariantes (M08):
+ *  - vazia: inicio == NULL, fim == NULL, tamanho == 0;
+ *  - nao vazia: inicio e fim nao nulos, fim alcancavel a partir de inicio,
+ *    fim->prox == NULL e o numero de nos e igual a tamanho;
+ *  - um no: inicio == fim. */
 struct lse {
     t_elem *inicio;
+    t_elem *fim;      /* ultimo no; NULL se a lista estiver vazia */
     int tamanho;
-    /* M08 (otimizacao opcional): t_elem *fim; */
 };
 
 /* M02: cria lista vazia. Retorna NULL se malloc falhar.
@@ -18,6 +23,7 @@ t_lse *lse_criar(void) {
     t_lse *l = malloc(sizeof *l);
     if (l == NULL) return NULL;
     l->inicio = NULL;
+    l->fim = NULL;
     l->tamanho = 0;
     return l;
 }
@@ -66,6 +72,7 @@ int lse_inserir_inicio(t_lse *l, void *carga) {
     if (n == NULL) return 0;
     n->prox = l->inicio;   /* 1) novo no aponta para o antigo primeiro */
     l->inicio = n;         /* 2) inicio passa a ser o novo no */
+    if (l->fim == NULL) l->fim = n;   /* lista estava vazia: o no tambem e o ultimo */
     l->tamanho++;
     return 1;
 }
@@ -79,19 +86,19 @@ void lse_percorrer(const t_lse *l, t_lse_visitar visitar) {
     }
 }
 
-/* M04: insere no fim em O(n) (ainda nao ha ponteiro fim). Retorna 1 no
- * sucesso; 0 se lista == NULL ou malloc falhar. */
+/* M04/M08: insere no fim em O(1): liga o novo no direto ao ultimo, sem
+ * percorrer a lista (antes da M08 era O(n)). Retorna 1 no sucesso; 0 se
+ * lista == NULL ou malloc falhar (lista intacta). */
 int lse_inserir_fim(t_lse *l, void *carga) {
     if (l == NULL) return 0;
     t_elem *n = criar_no(carga);
     if (n == NULL) return 0;
-    if (l->inicio == NULL) {
-        l->inicio = n;                 /* lista vazia: o no e o primeiro */
+    if (l->fim == NULL) {
+        l->inicio = n;                 /* lista vazia: o no e o primeiro... */
     } else {
-        t_elem *ultimo = l->inicio;
-        while (ultimo->prox != NULL) ultimo = ultimo->prox;
-        ultimo->prox = n;
+        l->fim->prox = n;              /* ...senao entra depois do ultimo */
     }
+    l->fim = n;                        /* ...e em ambos os casos e o novo ultimo */
     l->tamanho++;
     return 1;
 }
@@ -103,6 +110,7 @@ void *lse_remover_inicio(t_lse *l) {
     t_elem *no = l->inicio;
     void *carga = no->carga;
     l->inicio = no->prox;
+    if (l->inicio == NULL) l->fim = NULL;   /* removeu o unico no */
     free(no);
     l->tamanho--;
     return carga;
@@ -132,6 +140,8 @@ void *lse_remover(t_lse *l, const void *chave, t_comparador comparar) {
     if (atual == NULL) return NULL;            /* chave inexistente */
     if (anterior == NULL) l->inicio = atual->prox;   /* removeu a cabeca */
     else anterior->prox = atual->prox;               /* meio ou cauda */
+    if (atual == l->fim) l->fim = anterior;          /* removeu o ultimo: fim recua
+                                                        (NULL se era o unico no) */
     void *carga = atual->carga;
     free(atual);
     l->tamanho--;
@@ -159,6 +169,8 @@ int lse_inserir_ordenado(t_lse *l, void *carga, t_comparador comparar) {
     novo->prox = atual;                         /* 1) novo aponta para o seguinte */
     if (anterior == NULL) l->inicio = novo;     /* 2a) entrou na cabeca (ou lista vazia) */
     else anterior->prox = novo;                 /* 2b) entrou no meio ou no fim */
+    if (atual == NULL) l->fim = novo;           /* 3) nao ha seguinte: e o novo ultimo
+                                                   (inclui empates no fim e lista vazia) */
     l->tamanho++;
     return 1;
 }

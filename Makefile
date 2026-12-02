@@ -16,8 +16,13 @@ $(BUILD)/test_pilha: tests/test_pilha.c src/pilha.c src/lse.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
 $(BUILD)/test_fila: tests/test_fila.c src/fila.c src/lse.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
-test: $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_pilha $(BUILD)/test_fila
-	@set -e; for t in $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_pilha $(BUILD)/test_fila; do echo "== $$t =="; ./$$t; done
+$(BUILD)/test_player: tests/test_player.c src/player.c src/musica.c src/pilha.c src/lse.c | $(BUILD)
+	$(CC) $(CFLAGS) $^ -o $@
+$(BUILD)/test_lse_fim: tests/test_lse_fim.c src/lse.c | $(BUILD)
+	$(CC) $(CFLAGS) $^ -o $@
+TESTES_UNIT = $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_lse_fim $(BUILD)/test_pilha $(BUILD)/test_fila $(BUILD)/test_player
+test: $(TESTES_UNIT)
+	@set -e; for t in $(TESTES_UNIT); do echo "== $$t =="; ./$$t; done
 clean:
 	rm -rf $(BUILD)
 
