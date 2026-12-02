@@ -1,67 +1,87 @@
 # Relatório de testes
 | ID | Missão | Função/contrato | Entrada/cenário | Resultado esperado | Resultado obtido | Status |
 |---|---|---|---|---|---|---|
-| T01 | M01 | musica_criar | dados válidos (1, "Teste", "Artista", 180) | ponteiro não nulo e campos corretos | ponteiro não nulo, campos corretos; `test_musica: OK` | passou |
-| T02 | M01 | musica_criar | título NULL | retorna NULL | retornou NULL | passou |
-| T03 | M01 | musica_criar | artista NULL | retorna NULL | retornou NULL | passou |
-| T04 | M01 | musica_criar | duração negativa (-1) | retorna NULL | retornou NULL | passou |
-| T05 | M01 | musica_criar | título com 199 caracteres (maior que o buffer de 80) | título truncado em 79 caracteres, terminado em '\0', sem estouro | strlen = 79, sem erro no AddressSanitizer | passou |
-| T06 | M01 | musica_criar | duração 0 | aceita e guarda 0 | música criada com duração 0 | passou |
-| T07 | M01 | musica_destruir | ponteiro NULL | não faz nada, sem falha | sem falha | passou |
-| T08 | M01 | musica_destruir | música válida | libera memória sem vazamento | sem erros no AddressSanitizer | passou |
-| T09 | M02 | lse_criar | chamar `lse_criar()` com stubs originais | lista válida (não nula) | falhou: `lse_criar` devolvia NULL (antes de implementar) | falhou (esperado) |
-| T10 | M02 | lse_criar / lse_tamanho / lse_primeiro / lse_destruir | lista recém-criada; tamanho 0; primeiro NULL; destruir sem callback | lista não nula, tamanho 0, primeiro NULL, destruição sem erro | `M02: teste de contrato passou.` | passou |
-| T11 | M02 | regressão M01 | `make build/test_musica && ./build/test_musica` após alterar `lse.c` | `test_musica: OK` | `test_musica: OK` | passou |
-| T12 | M03 | lse_tamanho / lse_primeiro / lse_percorrer | lista vazia | tamanho 0, primeiro NULL, 0 visitas | conforme o esperado | passou |
-| T13 | M03 | lse_percorrer | `lista == NULL` e `callback == NULL` | não faz nada, sem falha | sem falha | passou |
-| T14 | M03 | lse_inserir_inicio | 1 elemento (int) | tamanho 1, primeiro correto, 1 visita | conforme o esperado | passou |
-| T15 | M03 | lse_inserir_inicio | 3 elementos a, b, c | percurso c, b, a (LIFO); primeiro = c; tamanho 3 | conforme o esperado | passou |
-| T16 | M03 | lse_inserir_inicio | carga NULL | retorna 1; tamanho 1; callback chamado 1 vez com NULL | conforme o esperado | passou |
-| T17 | M03 | lse_inserir_inicio | cargas `int` e `t_musica` | mesma lista funciona para ambos os tipos | conforme o esperado | passou |
-| T18 | M03 | lse_destruir | 3 cargas no heap + callback `free` | callback chamado 3 vezes; sem vazamento | `destruidos == 3`; sem erros no AddressSanitizer | passou |
+| T01 | M01 | musica_criar | criação com dados válidos (1, "Teste", "Artista", 180) | ponteiro não nulo e campos com os valores recebidos | ponteiro não nulo, campos corretos; `test_musica: OK` | passou |
+| T02 | M01 | musica_criar | título igual a NULL | devolve NULL | devolveu NULL | passou |
+| T03 | M01 | musica_criar | artista igual a NULL | devolve NULL | devolveu NULL | passou |
+| T04 | M01 | musica_criar | duração negativa (-1) | devolve NULL | devolveu NULL | passou |
+| T05 | M01 | musica_criar | título com 199 caracteres (o buffer comporta 80) | título cortado em 79 caracteres, terminado em '\0', sem ultrapassar o buffer | strlen = 79; nenhum erro no AddressSanitizer | passou |
+| T06 | M01 | musica_criar | duração igual a 0 | aceita e guarda 0 | música criada com duração 0 | passou |
+| T07 | M01 | musica_destruir | ponteiro NULL | não faz nada e não falha | sem falha | passou |
+| T08 | M01 | musica_destruir | música válida, criada com `musica_criar` | memória liberada, sem vazamento | nenhum erro no AddressSanitizer | passou |
+| T09 | M02 | lse_criar | chamada de `lse_criar()` com os stubs originais | lista válida (não nula) | falhou: `lse_criar` ainda devolvia NULL (antes da implementação) | falhou (esperado) |
+| T10 | M02 | lse_criar / lse_tamanho / lse_primeiro / lse_destruir | lista recém-criada; tamanho 0; primeiro NULL; destruição sem callback | lista não nula, tamanho 0, primeiro NULL e destruição sem erro | `M02: teste de contrato passou.` | passou |
+| T11 | M02 | regressão M01 | `make build/test_musica && ./build/test_musica` depois de alterar `lse.c` | `test_musica: OK` | `test_musica: OK` | passou |
+| T12 | M03 | lse_tamanho / lse_primeiro / lse_percorrer | lista vazia | tamanho 0, primeiro NULL e nenhuma visita | conforme o esperado | passou |
+| T13 | M03 | lse_percorrer | `lista == NULL` e `callback == NULL` | nada acontece e não há falha | sem falha | passou |
+| T14 | M03 | lse_inserir_inicio | 1 elemento (int) | tamanho 1, primeiro correto e 1 visita | conforme o esperado | passou |
+| T15 | M03 | lse_inserir_inicio | inserção de 3 elementos: a, b, c | percurso c, b, a (LIFO); primeiro = c; tamanho 3 | conforme o esperado | passou |
+| T16 | M03 | lse_inserir_inicio | carga NULL | retorna 1; tamanho 1; callback chamado 1 vez, com NULL | conforme o esperado | passou |
+| T17 | M03 | lse_inserir_inicio | cargas `int` e `t_musica` | a mesma lista funciona com os dois tipos | conforme o esperado | passou |
+| T18 | M03 | lse_destruir | 3 cargas no heap e callback `free` | callback chamado 3 vezes e sem vazamento | `destruidos == 3`; nenhum erro no AddressSanitizer | passou |
 | T19 | M03 | lse_inserir_inicio | `lista == NULL` | retorna 0, sem acesso inválido | retornou 0 | passou |
-| T20 | M04 | lse_inserir_fim | lista vazia e depois não vazia (a, b, c) | ordem a, b, c; tamanho 3 | conforme o esperado | passou |
-| T21 | M04 | lse_buscar | chave do primeiro, do meio e do último | devolve a carga correta (o ponteiro da lista) | conforme o esperado | passou |
-| T22 | M04 | lse_buscar | chave inexistente; verificar lista após buscas | NULL; lista inalterada | conforme o esperado | passou |
-| T23 | M04 | lse_remover | meio, fim e início | devolve a carga; religa; tamanho correto a cada passo | conforme o esperado | passou |
-| T24 | M04 | lse_remover | único elemento | devolve a carga; lista vazia (primeiro NULL, tamanho 0) | conforme o esperado | passou |
-| T25 | M04 | lse_remover | chave inexistente / lista vazia | NULL; lista inalterada | conforme o esperado | passou |
-| T26 | M04 | lse_remover | chave duplicada (5, 5, 8) | remove só a primeira ocorrência; a segunda ainda é encontrada | conforme o esperado | passou |
-| T27 | M04 | lse_remover_inicio | lista vazia; com elementos até esvaziar | NULL na vazia; devolve cargas na ordem; ao final NULL | conforme o esperado | passou |
-| T28 | M04 | lse_remover + lse_inserir_* | remover e reinserir (fim e início) | ordem e tamanho corretos | conforme o esperado | passou |
-| T29 | M04 | lse_buscar / lse_remover | cargas `t_musica`-like comparadas por `id` | achou e removeu a música 22; sobrou a 11 | conforme o esperado | passou |
-| T30 | M04 | todas | lista NULL, callback NULL, lista vazia | NULL/0 sem acesso inválido; lista inalterada | conforme o esperado | passou |
+| T20 | M04 | lse_inserir_fim | inserção em lista vazia e depois em lista com elementos (a, b, c) | ordem a, b, c; tamanho 3 | conforme o esperado | passou |
+| T21 | M04 | lse_buscar | chaves do primeiro, do meio e do último | devolve a carga correta (o mesmo ponteiro guardado na lista) | conforme o esperado | passou |
+| T22 | M04 | lse_buscar | chave inexistente; conferência da lista depois das buscas | NULL e lista inalterada | conforme o esperado | passou |
+| T23 | M04 | lse_remover | remoção do meio, do fim e do início | devolve a carga, religa os nós e o tamanho fica correto a cada passo | conforme o esperado | passou |
+| T24 | M04 | lse_remover | único elemento | devolve a carga e a lista fica vazia (primeiro NULL, tamanho 0) | conforme o esperado | passou |
+| T25 | M04 | lse_remover | chave inexistente ou lista vazia | NULL e lista inalterada | conforme o esperado | passou |
+| T26 | M04 | lse_remover | chave duplicada (5, 5, 8) | remove apenas a primeira ocorrência; a segunda ainda é encontrada | conforme o esperado | passou |
+| T27 | M04 | lse_remover_inicio | lista vazia; lista com elementos, removendo até esvaziar | NULL na lista vazia; cargas devolvidas na ordem; NULL ao final | conforme o esperado | passou |
+| T28 | M04 | lse_remover + lse_inserir_* | remoção seguida de reinserção (fim e início) | ordem e tamanho corretos | conforme o esperado | passou |
+| T29 | M04 | lse_buscar / lse_remover | registros `musica_t` (tipo definido no teste) comparados por `id` | música 22 encontrada e removida; sobra a 11 | conforme o esperado | passou |
+| T30 | M04 | todas | lista NULL, callback NULL e lista vazia | NULL/0 sem acesso inválido e lista inalterada | conforme o esperado | passou |
 | T31 | M03/M04 | regressão M01–M02 | `make test_m02`, `test_musica`, `test_lse` | continuam passando | `M02: teste de contrato passou.`, `test_musica: OK`, `test_lse: OK` | passou |
+| T32 | M05 | lse_inserir_ordenado | lista vazia; inserção do 20 | primeiro = 20; tamanho 1 | conforme o esperado | passou |
+| T33 | M05 | lse_inserir_ordenado | inserção do 10 antes do 20 (início) | ordem 10, 20; primeiro = 10 | conforme o esperado | passou |
+| T34 | M05 | lse_inserir_ordenado | inserção do 30 (fim) | ordem 10, 20, 30 | conforme o esperado | passou |
+| T35 | M05 | lse_inserir_ordenado | inserção do 25 (meio, entre 20 e 30) | ordem 10, 20, 25, 30; tamanho 4 | conforme o esperado | passou |
+| T36 | M05 | lse_inserir_ordenado | novo menor (5) e novo maior (99) que todos | ordem 5, 10, 20, 25, 30, 99; tamanho 6; primeiro = 5 | conforme o esperado | passou |
+| T37 | M05 | lse_inserir_ordenado | duplicados: a(10), b(10), c(5), d(10) | ordem c, a, b, d (iguais mantêm a ordem de chegada) | conforme o esperado | passou |
+| T38 | M05 | lse_inserir_ordenado | três valores iguais: x, y, z | ordem x, y, z (inserção estável) | conforme o esperado | passou |
+| T39 | M05 | lse_inserir_ordenado | `lista == NULL` | retorna 0, sem acesso inválido | retornou 0 | passou |
+| T40 | M05 | lse_inserir_ordenado | `comparar == NULL` (lista com elementos e lista vazia) | retorna 0; lista inalterada (tamanho e ordem) | conforme o esperado | passou |
+| T41 | M05 | lse_inserir_ordenado + lse_remover/lse_remover_inicio/lse_buscar | remoção e reinserção; esvaziar a lista e inserir; busca | lista continua ordenada, com tamanho correto, e a busca encontra a carga | conforme o esperado | passou |
+| T42 | M05 | lse_inserir_ordenado | registros `musica_t` fora de ordem, critério `id` | lista ordenada por `id`, guardando o ponteiro (sem cópia) | conforme o esperado | passou |
+| T43 | M05 | regressão M01–M04 | `make test_missoes`, `test_musica`, `test_lse` | continuam passando | `M02`, `M03`, `M04` e `M05` passaram; `test_musica: OK`; `test_lse: OK` | passou |
+| T44 | M05 | validação dos testes | defeitos introduzidos de propósito em `lse_inserir_ordenado` (ver abaixo) | `test_m05` falha em cada um | os 9 defeitos foram detectados | passou |
 
 ## Casos-limite
-- Estrutura vazia: não se aplica à M01 (ainda não há lista). `musica_destruir(NULL)` é seguro (T07).
-- Estrutura com um elemento: uma única música criada e destruída sem vazamento (T01, T08).
-- Chave inexistente: não se aplica à M01 (busca só a partir da M04). Entradas inválidas (título/artista NULL, duração negativa) devolvem NULL (T02 a T04).
-- Falha de alocação (discutir estratégia de simulação): se `malloc` devolver NULL, `musica_criar` retorna NULL e não altera nada. Para simular, pode-se compilar um teste com um `malloc` substituto que sempre devolve NULL, ou envolver a alocação em uma função que o teste consiga forçar a falhar.
+- Estrutura vazia: não se aplica à M01, porque ainda não existe lista. `musica_destruir(NULL)` é seguro (T07).
+- Estrutura com um elemento: uma música criada e destruída sem vazamento (T01, T08).
+- Chave inexistente: não se aplica à M01, pois a busca só entra na M04. Entradas inválidas (título ou artista `NULL`, duração negativa) devolvem `NULL` (T02 a T04).
+- Falha de alocação (discutir estratégia de simulação): se o `malloc` devolver `NULL`, a `musica_criar` retorna `NULL` e não altera nada. Para simular, dá para compilar um teste com um `malloc` substituto que sempre falha, ou colocar a alocação numa função que o teste consiga forçar a falhar.
 
 ## Memória
 - Compilação: `make build/test_musica && ./build/test_musica` (gcc, `-std=c11 -Wall -Wextra -Wpedantic -g`).
 - Verificação extra: compilado com `-fsanitize=address,undefined` para T02 a T08, sem erros nem vazamentos.
-- Problemas corrigidos: aviso `-Wnewline-eof` (faltava quebra de linha no fim de `src/musica.c`); cópia de strings feita com `strncpy` mais terminador '\0' explícito para evitar estouro do buffer.
-
+- Problemas corrigidos: aviso `-Wnewline-eof` (faltava quebra de linha no fim de `src/musica.c`); a cópia das strings passou a usar `strncpy` mais `'\0'` explícito, para não estourar o buffer.
 
 ## M02 — Memória
 - Comando: `make test_m02` (a partir da raiz `miniplayer/`).
-- Antes: teste falhou por `lse_criar` devolver NULL. Depois: teste passou.
-- Casos-limite desta missão: lista vazia (tamanho 0, primeiro NULL) e destruição de lista vazia sem callback.
-
+- Antes: o teste falhou porque `lse_criar` devolvia `NULL`. Depois: o teste passou.
+- Casos-limite desta missão: lista vazia (tamanho 0, primeiro `NULL`) e destruição de lista vazia sem callback.
 
 ## M03 — Casos-limite e memória
-- Estrutura vazia: tamanho 0, `lse_primeiro == NULL`, percurso sem visitas (T12).
-- Um elemento: T14. Três elementos: T15 (ordem inversa à inserção).
+- Estrutura vazia: tamanho 0, `lse_primeiro == NULL` e percurso sem nenhuma visita (T12).
+- Um elemento: T14. Três elementos: T15 (ordem inversa à da inserção).
 - Entradas inválidas: `lse_inserir_inicio(NULL, ...)` (T19); `lse_percorrer` com lista ou callback `NULL` (T13).
-- Carga `NULL`: aceita (T16); `lse_primeiro` é ambíguo nesse caso, daí o uso de `lse_tamanho`.
+- Carga `NULL`: aceita (T16). Nesse caso o `lse_primeiro` é ambíguo, por isso usamos o `lse_tamanho` para diferenciar.
 - Comando: `make test_m03`. Verificação extra: compilado com `-fsanitize=address,undefined`, sem erros nem vazamentos.
-- Problemas: o kit trazia o enunciado com `t_visitar` e o `typedef` como `t_lse_visitar` (unificamos); os testes começavam com `assert(1==0)` e foram completados.
+- Problemas: o enunciado do kit usava `t_visitar` e o `typedef` era `t_lse_visitar` (unificamos); os testes começavam com `assert(1==0)` e foram completados.
 
 ## M04 — Casos-limite e memória
-- Estrutura vazia: remoção e busca devolvem `NULL` (T25, T27). Um elemento: remoção deixa a lista vazia (T24). Chave inexistente: T22 e T25. Chave duplicada: T26.
-- Entradas inválidas: lista `NULL`, callback `NULL` (T30).
+- Estrutura vazia: busca e remoção devolvem `NULL` (T25, T27). Um elemento: a remoção deixa a lista vazia (T24). Chave inexistente: T22 e T25. Chave duplicada: T26.
+- Entradas inválidas: lista `NULL` e callback `NULL` (T30).
 - Comando: `make test_m04`; regressão: `make test_missoes`. Verificação extra com `-fsanitize=address,undefined`, sem erros nem vazamentos.
-- Validação dos testes: introduzimos defeitos de propósito em `lse.c` (não decrementar `tamanho` na remoção, não atualizar `inicio` ao remover a cabeça, não incrementar `tamanho` no fim, buscar o último em vez do primeiro, percurso que ignora o último nó, inserção que não liga ao antigo primeiro); os testes de M03/M04 detectaram todos.
-- Problemas corrigidos: `test_m04.c` usava `t_musica` sem declaração (trocado por `musica_t`, do próprio teste).
+- Validação dos testes: colocamos defeitos de propósito em `lse.c` (não diminuir `tamanho` na remoção, não atualizar `inicio` ao remover a cabeça, não aumentar `tamanho` no fim, buscar o último em vez do primeiro, percurso que pula o último nó, inserção que não liga ao antigo primeiro). Os testes de M03 e M04 pegaram todos.
+- Problemas corrigidos: o `test_m04.c` usava `t_musica` sem declaração (trocado por `musica_t`, do próprio teste).
+
+## M05 — Casos-limite e memória
+- Estrutura vazia: inserir em lista vazia (T32). Um elemento: T33 e T34 (novo antes e depois). Início, meio e fim: T33, T35, T34 e T36.
+- Chave inexistente: não se aplica, a operação não busca. Valores iguais: T37 e T38 (estabilidade).
+- Entradas inválidas: lista `NULL` (T39) e comparador `NULL`, com lista vazia ou não vazia, sem alterar a lista (T40).
+- Falha de alocação: o nó é alocado antes de qualquer ligação de ponteiros, então um `malloc` que falha devolve 0 sem mexer na lista. Não há teste automático para isso; conferimos lendo o código.
+- Comandos: `make test_m05`; regressão: `make test_missoes`. Verificação extra com `-fsanitize=address,undefined`, sem erros nem vazamentos.
+- Validação dos testes (defeitos injetados e detectados): trocar `<= 0` por `< 0` (perde a estabilidade); trocar por `>= 0` (ordem decrescente); não aumentar `tamanho`; ignorar o caso da cabeça (`anterior == NULL`); não ligar o novo nó ao seguinte; tirar a checagem de `comparar == NULL`; tirar a checagem de `lista == NULL`; inverter a ordem dos argumentos do comparador; mexer na lista antes de validar os argumentos.
+- Problemas: `t_lse_comparador` do enunciado contra `t_comparador` do `lse.h` (mantido `t_comparador`); `test_m05.c` do kit com `assert(1==0)` (completado).

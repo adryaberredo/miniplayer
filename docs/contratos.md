@@ -128,3 +128,17 @@
 
 ### Ambiguidade da carga `NULL`
 `NULL` significa "ausente" em `lse_buscar`, `lse_remover` e `lse_remover_inicio`; portanto, uma carga `NULL` legítima seria indistinguível de "não encontrado". Solução futura possível: devolver um código de status (`int`) e entregar a carga por parâmetro de saída, por exemplo `int lse_remover(t_lse *l, const void *chave, t_comparador cmp, void **carga_removida)`, ou simplesmente proibir `NULL` como carga em `lse_inserir_*`.
+
+
+## M05 — Inserção ordenada (`include/lse.h`, `src/lse.c`)
+
+### lse_inserir_ordenado
+- Nome e assinatura: `int lse_inserir_ordenado(t_lse *lista, void *carga, t_comparador comparar)`
+- Pré-condições: `lista != NULL` e `comparar != NULL`. A lista **já está ordenada pelo mesmo critério** de `comparar`; a operação não corrige uma lista desordenada. `comparar(carga_existente, carga_nova)` recebe duas **cargas** (diferente da busca por chave da M04), não altera nenhuma delas e devolve negativo, zero ou positivo conforme a primeira seja menor, igual ou maior que a segunda.
+- Pós-condições: em sucesso, existe um novo nó com a carga na posição que mantém a lista ordenada; `tamanho` aumenta exatamente 1; nenhum outro nó é alterado nem perdido. Em empate, o novo elemento entra **depois** de todos os existentes com a mesma chave (inserção estável: preserva a ordem de chegada). Em falha, a lista não muda.
+- Valor de retorno em sucesso/falha: `1` no sucesso; `0` se `lista == NULL`, `comparar == NULL` ou `malloc` falhar. O nó é alocado antes de qualquer ligação de ponteiros, então uma falha de alocação não deixa a lista pela metade.
+- Quem aloca/libera a memória: aloca apenas **um nó**. Não copia a carga (guarda o ponteiro recebido); a carga continua pertencendo a quem a inseriu. O nó é liberado por `lse_remover`, `lse_remover_inicio` ou `lse_destruir`.
+- Custo: tempo O(n) no pior caso (novo maior que todos), O(1) no melhor (lista vazia ou novo menor que o primeiro); espaço extra O(1) (um nó).
+- Invariantes preservadas: `tamanho` correto; `tamanho == 0` se e somente se `inicio == NULL`; `inicio` aponta para o primeiro nó; o último nó aponta para `NULL`; sem ciclos; a lista continua ordenada pelo critério.
+- Testes associados: `missoes/M05/test_m05.c` (`teste_vazia_inicio_meio_fim`, `teste_duplicados_estaveis`, `teste_invalido_e_reinsercao`, `teste_registros_de_musica`).
+- Observação: carga `NULL` não é rejeitada pela lista (como em `lse_inserir_inicio`), mas o comparador precisa saber tratá-la; os testes usam cargas não nulas.

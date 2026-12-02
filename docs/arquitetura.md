@@ -12,17 +12,23 @@
 MiniPlayer → (LSE, Pilha, Fila) → LSE → t_elem interno.
 
 ## Decisões técnicas
-- Por que `void *`? Para a lista (LSE) ser genérica: ela guarda um ponteiro para qualquer carga e não conhece `t_musica`. Assim a mesma LSE serve para músicas, pilha e fila, e comparações ou liberações específicas são feitas por callbacks (por exemplo, `musica_destruir` em `lse_destruir`).
-- Quem é dono das cargas? A biblioteca é dona das músicas: ela as cria com `musica_criar` e as libera com `musica_destruir`. A lista é dona só dos nós; `lse_remover` devolve a carga e libera apenas o nó. `lse_destruir(lista, NULL)` libera só os nós, e com callback não nulo libera também cada carga.
-- Como tratar referências compartilhadas? Histórico e fila guardam apenas ponteiros para músicas da biblioteca, sem copiá-las. Por isso, antes de liberar uma música, é preciso remover as referências a ela de fila e histórico, para não deixar ponteiros inválidos.
-- Quando adicionar ponteiro `fim`? (A decidir na M08, quando a fila for implementada.) Sem `fim`, inserir no final percorre a lista toda (O(n)). A fila precisa de inserção no final e remoção no início em O(1), então o `fim` passa a valer a pena nessa etapa, mantendo a invariante de que `fim` aponta para o último nó e é `NULL` com a lista vazia.
+- Por que `void *`? Para a LSE não precisar saber o que está guardando: ela só segura um ponteiro, seja de música, de pilha ou de fila, e por isso nunca menciona `t_musica`. Quando precisa comparar ou liberar uma carga, recebe uma função por callback (como `musica_destruir` em `lse_destruir`).
+- Quem é dono das cargas? As músicas são da biblioteca: ela cria com `musica_criar` e libera com `musica_destruir`. A lista cuida só dos nós. `lse_remover` devolve a carga e libera apenas o nó; `lse_destruir(lista, NULL)` libera só os nós e só leva as cargas junto quando recebe um callback.
+- Como tratar referências compartilhadas? Fila e histórico guardam apenas ponteiros para músicas que continuam na biblioteca; nada é copiado. Por isso, antes de liberar uma música, ela precisa sair da fila e do histórico, senão sobra ponteiro apontando para memória já liberada.
+- Quando adicionar o ponteiro `fim`? (Decisão na M08, com a fila.) Sem ele, inserir no final obriga a percorrer a lista toda, O(n). Como a fila precisa inserir no final e remover do início em O(1), é ali que ele compensa. O `fim` sempre aponta para o último nó e vale `NULL` quando a lista está vazia.
 
-## M02 — Decisões sobre a LSE
-- `t_elem` e os campos de `t_lse` ficam definidos apenas em `lse.c`; `lse.h` expõe só o tipo opaco `t_lse`. Assim, pilha e fila usam a lista pela interface pública e não dependem da representação interna.
-- A lista guarda `void *carga` e não conhece `t_musica`, o que a mantém genérica.
-- `lse_destruir` libera sempre os nós e a lista; as cargas só são liberadas quando um callback destruidor é passado. Isso evita liberar duas vezes músicas que pertencem à biblioteca.
-- O ponteiro `fim` continua adiado (ver decisão da M08).
-
+## M02 — Lista vazia
+- **Estado inicial da lista:**
+  ```
+  lse_criar():   inicio -> NULL     tamanho = 0
+  ```
+  A regra que sempre vale: `tamanho == 0` só quando `inicio == NULL`.
+- **Encapsulamento:** `t_elem` e os campos de `t_lse` existem só dentro de `lse.c`; o `lse.h` mostra apenas o tipo opaco `t_lse`. Pilha e fila usam a lista pela interface pública e não dependem de como ela é feita por dentro.
+- **Genérica:** a lista guarda `void *carga` e não sabe o que é uma `t_musica`.
+- **Responsabilidades de memória:** `lse_destruir` libera **sempre os nós e a lista**; as cargas só são liberadas se for passado um callback destruidor. Assim evitamos liberar duas vezes músicas que pertencem à biblioteca.
+- **Consultas:** `lse_tamanho` e `lse_primeiro` só leem, sem alterar nada, e tratam lista `NULL` como vazia.
+- **Custos:** `lse_criar`, `lse_tamanho` e `lse_primeiro` são O(1); `lse_destruir` é O(n), porque visita cada nó (em lista vazia, O(1)).
+- O ponteiro `fim` continua para a M08.
 
 ## M03 — Encadeamento e percurso
 - **Desenho do encadeamento** (inserindo `a`, depois `b`, depois `c` no início):
@@ -32,22 +38,37 @@ MiniPlayer → (LSE, Pilha, Fila) → LSE → t_elem interno.
   após b:    inicio -> [b|*] -> [a|*] -> NULL        tamanho = 2
   após c:    inicio -> [c|*] -> [b|*] -> [a|*] -> NULL   tamanho = 3
   ```
-  Inserir no início muda 2 ponteiros: `novo->prox = inicio` e depois `inicio = novo`. A ordem importa: se `inicio` fosse atualizado primeiro, o antigo primeiro seria perdido (vazamento).
-- `lse_percorrer` usa um callback `void (*)(void *carga)`. A aplicação recebe só a carga, nunca o `t_elem`; por isso `t_elem` continua privado a `lse.c`.
-- `criar_no` é uma função `static` de `lse.c`: centraliza o `malloc` do nó e é reaproveitada por `lse_inserir_fim`.
-- Responsabilidades de memória: **a lista é dona dos nós; quem insere é dono da carga**, exceto quando `lse_destruir` recebe um callback destruidor.
-- Decisão sobre carga `NULL`: aceita na M03 (ver `docs/contratos.md`).
+  Inserir no início mexe em dois ponteiros: primeiro `novo->prox = inicio`, depois `inicio = novo`. A ordem não pode trocar: se atualizássemos `inicio` antes, perderíamos o antigo primeiro (vazamento).
+- **Percurso:** `lse_percorrer` chama um callback `void (*)(void *carga)`. A aplicação só enxerga a carga, nunca o `t_elem`, e é por isso que ele segue privado em `lse.c`.
+- **Função auxiliar:** `criar_no` é `static` em `lse.c`. Ela concentra o `malloc` do nó e é reaproveitada por `lse_inserir_fim`.
+- **Memória:** **a lista é dona dos nós; quem insere continua dono da carga**, a não ser que `lse_destruir` receba um callback destruidor.
+- **Carga `NULL`:** aceita na M03 (detalhes em `docs/contratos.md`).
 
 ## M04 — Inserção no fim, busca e remoção
-- **Remoção (três casos)**, com `anterior` e `atual` percorrendo a cadeia:
+- **Remoção, por casos**, com `anterior` e `atual` andando pela cadeia:
   ```
   cabeça:  inicio = atual->prox
   meio:    anterior->prox = atual->prox
   cauda:   anterior->prox = NULL   (mesmo código do meio, pois atual->prox == NULL)
   único:   inicio = NULL, tamanho = 0
   ```
-  Em todos os casos o nó é liberado **depois** de religar a cadeia e de guardar a carga em uma variável local.
-- `lse_buscar` e `lse_remover` recebem `t_comparador`: `lse.c` não contém código específico de `t_musica`. O teste de músicas compara por `id` fora da lista.
-- Custos: `lse_inserir_fim` é O(n) (sem ponteiro `fim`; a decisão de adicioná-lo segue para a M08); busca e remoção por chave são O(n); `lse_remover_inicio` e `lse_inserir_inicio` são O(1).
-- Quem libera o quê: `lse_remover`/`lse_remover_inicio` liberam só o nó e **devolvem a carga**. A biblioteca (dona das músicas) é quem chama `musica_destruir` depois de retirar as referências de fila e histórico.
-- Ambiguidade de `NULL`: ver `docs/contratos.md`.
+  Em todos eles o nó só é liberado **depois** de religar a cadeia e de guardar a carga numa variável local.
+- **Comparador:** `lse_buscar` e `lse_remover` recebem um `t_comparador`, então `lse.c` não tem nenhum código específico de `t_musica`. O teste com músicas compara por `id` do lado de fora da lista.
+- **Custos:** `lse_inserir_fim` é O(n) (ainda sem `fim`; a decisão fica para a M08); busca e remoção por chave são O(n); `lse_inserir_inicio` e `lse_remover_inicio` são O(1).
+- **Quem libera o quê:** `lse_remover` e `lse_remover_inicio` liberam só o nó e **devolvem a carga**. Quem chama `musica_destruir` é a biblioteca, depois de tirar a música da fila e do histórico.
+- **Ambiguidade do `NULL`:** ver `docs/contratos.md`.
+
+## M05 — Inserção ordenada
+- **Ponteiros `anterior` e `atual`:** o laço anda enquanto `comparar(atual->carga, carga_nova) <= 0` e para no primeiro nó **maior** que o novo (ou no fim da lista). Depois, o novo nó é ligado ao `atual`; se existe `anterior`, fazemos `anterior->prox = novo`, senão `inicio = novo`.
+  ```
+  vazia:   inicio -> NULL                      anterior=NULL  atual=NULL   => inicio = novo
+  início:  novo=10  inicio -> [20] -> [30]     anterior=NULL  atual=[20]   => novo->prox=[20]; inicio=novo
+  meio:    novo=25  [10] -> [20] -> [30]       anterior=[20]  atual=[30]   => novo->prox=[30]; [20]->prox=novo
+  fim:     novo=40  [10] -> [20] -> [30]       anterior=[30]  atual=NULL   => novo->prox=NULL; [30]->prox=novo
+  ```
+  A ordem importa: primeiro `novo->prox = atual`, e só depois o ponteiro anterior (ou `inicio`) passa a apontar para o novo. Assim nenhum nó fica inalcançável em momento nenhum.
+- **Empates e estabilidade:** com `<= 0` (e não `< 0`), o novo elemento passa por cima de todos os iguais e entra depois deles, então chaves iguais ficam na ordem em que chegaram.
+- **Comparador genérico:** `lse.c` continua sem conhecer `t_musica`. Para mudar o critério (id, título, duração) basta trocar a função `comparar`. Todas as inserções de uma mesma lista precisam usar o **mesmo** critério; se misturar, a lista deixa de ser ordenada e o resultado fica indefinido.
+- **Custos:** inserir no início é O(1), pois só mexe em `inicio`. A inserção ordenada precisa andar até achar a posição, então é O(n) no pior caso e O(1) no melhor. O espaço extra é O(1), um nó. Sem ponteiro `fim`, inserir no final ainda exige percorrer a lista (decisão adiada para a M08).
+- **Memória:** a lista aloca um nó e guarda o ponteiro da carga, sem copiar a `t_musica`; a biblioteca segue como dona das músicas.
+- `t_elem` continua privado a `lse.c`; os testes só usam `lse_tamanho` e `lse_percorrer`. A função reaproveita o `criar_no`.

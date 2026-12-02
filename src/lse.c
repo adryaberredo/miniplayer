@@ -138,5 +138,27 @@ void *lse_remover(t_lse *l, const void *chave, t_comparador comparar) {
     return carga;
 }
 
-/* Stub intencionalmente incompleto; pertence a M05. */
-int lse_inserir_ordenado(t_lse *l, void *c, t_comparador cmp) { (void)l; (void)c; (void)cmp; return 0; } /* TODO M05 */
+/* M05: insere em ordem, mantendo a lista ordenada pelo criterio de comparar.
+ * Pre-condicao: a lista ja esta ordenada pelo MESMO criterio (a funcao nao
+ * corrige uma lista desordenada). comparar(carga_existente, carga_nova) devolve
+ * negativo, zero ou positivo. Avanca enquanto o existente for <= o novo, entao
+ * o novo entra DEPOIS dos iguais (estavel: mantem a ordem de chegada).
+ * Retorna 1 no sucesso; 0 se lista/comparar forem NULL ou malloc falhar, e
+ * nesse caso a lista nao muda (o no e alocado antes de qualquer ligacao).
+ * Custo: O(n) no pior caso. Aloca apenas o no; nao copia a carga. */
+int lse_inserir_ordenado(t_lse *l, void *carga, t_comparador comparar) {
+    if (l == NULL || comparar == NULL) return 0;
+    t_elem *novo = criar_no(carga);
+    if (novo == NULL) return 0;
+    t_elem *anterior = NULL;
+    t_elem *atual = l->inicio;
+    while (atual != NULL && comparar(atual->carga, carga) <= 0) {
+        anterior = atual;
+        atual = atual->prox;
+    }
+    novo->prox = atual;                         /* 1) novo aponta para o seguinte */
+    if (anterior == NULL) l->inicio = novo;     /* 2a) entrou na cabeca (ou lista vazia) */
+    else anterior->prox = novo;                 /* 2b) entrou no meio ou no fim */
+    l->tamanho++;
+    return 1;
+}
