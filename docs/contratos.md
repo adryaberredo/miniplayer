@@ -142,3 +142,59 @@
 - Invariantes preservadas: `tamanho` correto; `tamanho == 0` se e somente se `inicio == NULL`; `inicio` aponta para o primeiro nó; o último nó aponta para `NULL`; sem ciclos; a lista continua ordenada pelo critério.
 - Testes associados: `missoes/M05/test_m05.c` (`teste_vazia_inicio_meio_fim`, `teste_duplicados_estaveis`, `teste_invalido_e_reinsercao`, `teste_registros_de_musica`).
 - Observação: carga `NULL` não é rejeitada pela lista (como em `lse_inserir_inicio`), mas o comparador precisa saber tratá-la; os testes usam cargas não nulas.
+
+
+## M06 — Pilha por composição (`include/pilha.h`, `src/pilha.c`)
+
+### pilha_criar
+- Nome e assinatura: `t_pilha *pilha_criar(void)`
+- Pré-condições: nenhuma.
+- Pós-condições: existe uma pilha vazia, com uma lista vazia dentro dela.
+- Valor de retorno em sucesso/falha: sucesso devolve o ponteiro para a pilha; falha de memória devolve `NULL`. Se o `malloc` da pilha der certo mas `lse_criar` falhar, a pilha é liberada antes de devolver `NULL` (nada fica alocado pela metade).
+- Quem aloca/libera a memória: aloca a struct da pilha e, via `lse_criar`, a lista. Quem recebe a pilha deve liberá-la com `pilha_destruir`.
+- Custo: O(1).
+- Invariantes preservadas: a pilha sempre tem uma lista válida; pilha vazia equivale a lista com `tamanho == 0`.
+- Testes associados: `missoes/M06/test_m06.c` (`lifo`, `independentes`, `propriedade`, `intercalacao`).
+
+### pilha_empilhar
+- Nome e assinatura: `int pilha_empilhar(t_pilha *pilha, void *carga)`
+- Pré-condições: `pilha` criada por `pilha_criar` e ainda não destruída. A carga **não deve ser `NULL`** nesta missão (ver ambiguidade abaixo).
+- Pós-condições: em sucesso, a carga passa a ser o topo; o antigo topo fica logo abaixo. Em falha, a pilha permanece como estava.
+- Valor de retorno em sucesso/falha: `1` no sucesso; `0` se `pilha == NULL` ou se faltar memória para o nó.
+- Quem aloca/libera a memória: delega a `lse_inserir_inicio`, que aloca um nó. A carga não é copiada (a pilha só guarda o ponteiro) e continua pertencendo a quem a empilhou.
+- Custo: O(1).
+- Invariantes preservadas: as da LSE; o último elemento empilhado é sempre o primeiro a sair.
+- Testes associados: `test_m06.c` (`lifo`, `independentes`, `propriedade`, `invalidos`, `intercalacao`).
+
+### pilha_desempilhar
+- Nome e assinatura: `void *pilha_desempilhar(t_pilha *pilha)`
+- Pré-condições: nenhuma obrigatória; pilha `NULL` ou vazia é tratada.
+- Pós-condições: remove o topo; o elemento de baixo passa a ser o novo topo.
+- Valor de retorno em sucesso/falha: a carga do antigo topo; `NULL` se a pilha for `NULL` ou estiver vazia.
+- Quem aloca/libera a memória: delega a `lse_remover_inicio`, que libera só o nó. A carga **não é liberada**: quem desempilha passa a ser o dono dela.
+- Custo: O(1).
+- Invariantes preservadas: as da LSE.
+- Testes associados: `test_m06.c` (`lifo`, `propriedade`, `invalidos`, `intercalacao`).
+
+### pilha_topo
+- Nome e assinatura: `void *pilha_topo(const t_pilha *pilha)`
+- Pré-condições: nenhuma obrigatória; pilha `NULL` ou vazia é tratada.
+- Pós-condições: a pilha não é alterada; o elemento não é removido.
+- Valor de retorno em sucesso/falha: a carga do topo; `NULL` se a pilha for `NULL` ou estiver vazia.
+- Quem aloca/libera a memória: não aloca nem libera. Delega a `lse_primeiro`.
+- Custo: O(1).
+- Invariantes preservadas: todas (somente leitura).
+- Testes associados: `test_m06.c` (`lifo`, `independentes`, `invalidos`, `intercalacao`).
+
+### pilha_destruir
+- Nome e assinatura: `void pilha_destruir(t_pilha *pilha, void (*destruir_carga)(void *))`
+- Pré-condições: `pilha` é `NULL` ou foi criada por `pilha_criar` e ainda não foi destruída.
+- Pós-condições: a lista (todos os nós) e a struct da pilha são liberadas; o ponteiro não deve mais ser usado.
+- Valor de retorno em sucesso/falha: não retorna valor; com `NULL`, nada acontece.
+- Quem aloca/libera a memória: repassa o callback a `lse_destruir` e depois libera a struct da pilha. Com `destruir_carga == NULL`, as cargas **não** são liberadas (é o caso do histórico, em que as músicas pertencem à biblioteca). Com callback não nulo, cada carga é liberada uma vez, então só deve ser usado quando cada carga tem um dono exclusivo.
+- Custo: O(n), sem contar o custo do callback.
+- Invariantes preservadas: não deixa nós alcançáveis nem vazamentos.
+- Testes associados: `test_m06.c` (`propriedade`: callback chamado 2 vezes e nenhuma vez em pilha vazia; `lifo`, `independentes` e `invalidos` destroem com `NULL`).
+
+### Ambiguidade da carga `NULL`
+`pilha_topo` e `pilha_desempilhar` devolvem `NULL` para pilha vazia; portanto, uma carga `NULL` empilhada seria indistinguível de "pilha vazia". Por isso as cargas devem ser não nulas. A pilha não valida isso (decisão da M06, mesma ambiguidade da M04), e a lista continua aceitando `NULL`.

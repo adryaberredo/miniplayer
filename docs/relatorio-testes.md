@@ -45,6 +45,16 @@
 | T42 | M05 | lse_inserir_ordenado | registros `musica_t` fora de ordem, critério `id` | lista ordenada por `id`, guardando o ponteiro (sem cópia) | conforme o esperado | passou |
 | T43 | M05 | regressão M01–M04 | `make test_missoes`, `test_musica`, `test_lse` | continuam passando | `M02`, `M03`, `M04` e `M05` passaram; `test_musica: OK`; `test_lse: OK` | passou |
 | T44 | M05 | validação dos testes | defeitos introduzidos de propósito em `lse_inserir_ordenado` (ver abaixo) | `test_m05` falha em cada um | os 9 defeitos foram detectados | passou |
+| T45 | M06 | pilha_criar | chamada de `pilha_criar()` com os stubs originais | pilha válida (não nula) | falhou: `Assertion 'p' failed` em `lifo` (antes da implementação) | falhou (esperado) |
+| T46 | M06 | pilha_criar / pilha_topo / pilha_desempilhar | pilha recém-criada | pilha não nula; topo NULL; desempilhar NULL | conforme o esperado | passou |
+| T47 | M06 | pilha_empilhar / pilha_topo / pilha_desempilhar | empilhar a, b; consultar topo duas vezes; desempilhar; empilhar c | topo = b nas duas consultas (não destrutivo); sai b; depois c, a e NULL (LIFO) | conforme o esperado | passou |
+| T48 | M06 | pilha_empilhar / pilha_topo | reutilizar a pilha depois de esvaziada (empilhar a) | topo = a | conforme o esperado | passou |
+| T49 | M06 | pilha_criar / pilha_empilhar | duas pilhas independentes (p com a, q com b) | desempilhar em p devolve a; topo de q continua b | conforme o esperado | passou |
+| T50 | M06 | pilha_destruir | 3 cargas no heap; desempilhar uma (liberada pelo teste); destruir com callback `liberar` | callback chamado 2 vezes; carga desempilhada continua válida; sem vazamento | conforme o esperado | passou |
+| T51 | M06 | pilha_destruir | pilha vazia destruída com callback | callback não é chamado | conforme o esperado | passou |
+| T52 | M06 | todas | pilha NULL em empilhar, topo, desempilhar e destruir | 0 / NULL / NULL / sem falha | conforme o esperado | passou |
+| T53 | M06 | pilha_empilhar / pilha_desempilhar / pilha_topo | teste próprio: A, B, C, topo, desempilhar, D; esvaziar e reutilizar | saída D, B, A, depois NULL; reutilização correta | conforme o esperado | passou |
+| T54 | M06 | regressão M01–M05 | `make test_missoes`, `test_musica`, `test_lse`, `test_pilha` | continuam passando | `M02` a `M06` passaram; `test_musica: OK`; `test_lse: OK`; `test_pilha: OK` | passou |
 
 ## Casos-limite
 - Estrutura vazia: não se aplica à M01, porque ainda não existe lista. `musica_destruir(NULL)` é seguro (T07).
@@ -75,7 +85,7 @@
 - Entradas inválidas: lista `NULL` e callback `NULL` (T30).
 - Comando: `make test_m04`; regressão: `make test_missoes`. Verificação extra com `-fsanitize=address,undefined`, sem erros nem vazamentos.
 - Validação dos testes: colocamos defeitos de propósito em `lse.c` (não diminuir `tamanho` na remoção, não atualizar `inicio` ao remover a cabeça, não aumentar `tamanho` no fim, buscar o último em vez do primeiro, percurso que pula o último nó, inserção que não liga ao antigo primeiro). Os testes de M03 e M04 pegaram todos.
-- Problemas corrigidos: o `test_m04.c` usava `t_musica` sem declaração (trocado por `musica_t`, do próprio teste).
+- Problemas: o `test_m04.c` usava `t_musica` sem declaração (trocado por `musica_t`, do próprio teste).
 
 ## M05 — Casos-limite e memória
 - Estrutura vazia: inserir em lista vazia (T32). Um elemento: T33 e T34 (novo antes e depois). Início, meio e fim: T33, T35, T34 e T36.
@@ -85,3 +95,13 @@
 - Comandos: `make test_m05`; regressão: `make test_missoes`. Verificação extra com `-fsanitize=address,undefined`, sem erros nem vazamentos.
 - Validação dos testes (defeitos injetados e detectados): trocar `<= 0` por `< 0` (perde a estabilidade); trocar por `>= 0` (ordem decrescente); não aumentar `tamanho`; ignorar o caso da cabeça (`anterior == NULL`); não ligar o novo nó ao seguinte; tirar a checagem de `comparar == NULL`; tirar a checagem de `lista == NULL`; inverter a ordem dos argumentos do comparador; mexer na lista antes de validar os argumentos.
 - Problemas: `t_lse_comparador` do enunciado contra `t_comparador` do `lse.h` (mantido `t_comparador`); `test_m05.c` do kit com `assert(1==0)` (completado).
+
+
+## M06 — Casos-limite e memória
+- Estrutura vazia: topo e desempilhar devolvem `NULL` (T46); destruir pilha vazia com callback não chama o callback (T51). Um elemento e reutilização depois de esvaziar: T48 e T53. Chave inexistente: não se aplica (a pilha não busca).
+- Entradas inválidas: pilha `NULL` em todas as operações (T52).
+- Carga `NULL`: não é usada, porque se confunde com pilha vazia (decisão do enunciado; ver `docs/contratos.md`).
+- Falha de alocação: `pilha_criar` libera a pilha se `lse_criar` falhar, e `pilha_empilhar` devolve 0 sem alterar a pilha (herdado de `lse_inserir_inicio`). Não há teste automático para isso (verificado por leitura do código).
+- Comandos: `make test_m06`; regressão: `make test_missoes`. Verificação extra com `-fsanitize=address,undefined`, sem erros nem vazamentos.
+- Complexidade: empilhar, desempilhar e topo são O(1) e destruir é O(n); conferido pela leitura de `src/pilha.c`, que só chama `lse_inserir_inicio`, `lse_remover_inicio`, `lse_primeiro` e `lse_destruir`.
+- Problemas: ao esquecer o `free` da struct em `pilha_destruir`, o `test_m06` ainda passou (as asserções não detectam vazamento), mas o `leaks` acusou memória não liberada. Corrigido com o `free(p)` depois de `lse_destruir`; o teste e a verificação de vazamentos foram repetidos sem problemas.

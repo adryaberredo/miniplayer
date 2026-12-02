@@ -72,3 +72,31 @@ MiniPlayer → (LSE, Pilha, Fila) → LSE → t_elem interno.
 - **Custos:** inserir no início é O(1), pois só mexe em `inicio`. A inserção ordenada precisa andar até achar a posição, então é O(n) no pior caso e O(1) no melhor. O espaço extra é O(1), um nó. Sem ponteiro `fim`, inserir no final ainda exige percorrer a lista (decisão adiada para a M08).
 - **Memória:** a lista aloca um nó e guarda o ponteiro da carga, sem copiar a `t_musica`; a biblioteca segue como dona das músicas.
 - `t_elem` continua privado a `lse.c`; os testes só usam `lse_tamanho` e `lse_percorrer`. A função reaproveita o `criar_no`.
+
+
+
+## M06 — Pilha por composição
+- **Composição:** `struct pilha { t_lse *lista; }` fica privada em `pilha.c`. A pilha *tem uma* lista e delega todas as operações a ela, sem copiar código de encadeamento e sem conhecer `t_elem`. Só usa a interface pública de `lse.h`.
+  ```
+  pilha_criar        -> lse_criar
+  pilha_empilhar     -> lse_inserir_inicio
+  pilha_desempilhar  -> lse_remover_inicio
+  pilha_topo         -> lse_primeiro
+  pilha_destruir     -> lse_destruir (+ free da pilha)
+  ```
+- **O topo é o início da lista.** Por isso as três operações principais são O(1): inserir e remover no início só mexem em `inicio`. Tirar no fim de uma LSE sem ponteiro `fim` seria O(n), porque seria preciso percorrer até o penúltimo nó.
+- **Desenho** (empilhar A, B, C; consultar topo; desempilhar; empilhar D):
+  ```
+  vazia:        topo -> NULL
+  empilhar A:   topo -> [A] -> NULL
+  empilhar B:   topo -> [B] -> [A] -> NULL
+  empilhar C:   topo -> [C] -> [B] -> [A] -> NULL
+  topo():       devolve C, nada muda
+  desempilhar:  devolve C;   topo -> [B] -> [A] -> NULL
+  empilhar D:   topo -> [D] -> [B] -> [A] -> NULL
+  ```
+  Ordem de saída restante: D, B, A. O `topo` não remove nada porque só chama `lse_primeiro`, que é consulta.
+- **Responsabilidades de memória:** a pilha aloca a própria struct e a lista; os nós são da lista; as **cargas continuam sendo de quem as empilhou**. `pilha_desempilhar` devolve a carga sem liberar. `pilha_destruir(p, NULL)` libera só nós, lista e pilha, que é o que o histórico (M07) vai usar, já que as músicas pertencem à biblioteca. Com callback não nulo, cada carga é liberada, e só vale se tiver dono exclusivo.
+- **Criação sem sobras:** se `lse_criar` falhar depois do `malloc` da pilha, a pilha é liberada antes de devolver `NULL`.
+- **Custos:** `pilha_criar`, `pilha_empilhar`, `pilha_desempilhar` e `pilha_topo` são O(1); `pilha_destruir` é O(n), sem contar o callback. A pilha não precisa de ponteiro `fim`; a decisão sobre ele continua na M08.
+- **Carga `NULL`:** não usada, porque se confundiria com pilha vazia (ver `docs/contratos.md`).
