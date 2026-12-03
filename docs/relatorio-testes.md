@@ -55,6 +55,23 @@
 | T52 | M06 | todas | pilha NULL em empilhar, topo, desempilhar e destruir | 0 / NULL / NULL / sem falha | conforme o esperado | passou |
 | T53 | M06 | pilha_empilhar / pilha_desempilhar / pilha_topo | teste próprio: A, B, C, topo, desempilhar, D; esvaziar e reutilizar | saída D, B, A, depois NULL; reutilização correta | conforme o esperado | passou |
 | T54 | M06 | regressão M01–M05 | `make test_missoes`, `test_musica`, `test_lse`, `test_pilha` | continuam passando | `M02` a `M06` passaram; `test_musica: OK`; `test_lse: OK`; `test_pilha: OK` | passou |
+| T55 | M07 | player_reproduzir / player_anterior / player_avancar | cenário do enunciado: A, B, C, anterior, anterior, avançar, D | atuais A, B, C, B, A, B, D; depois de D o avanço foi descartado (avançar devolve 0); anterior volta a B e A; anterior em A devolve 0 | conforme o esperado | passou |
+| T56 | M07 | player_reproduzir | selecionar de novo a mesma música depois de voltar | sucesso sem alterar nada; o avanço é preservado | conforme o esperado | passou |
+| T57 | M07 | player_reproduzir / player_anterior | mesma música em posições diferentes do histórico (A, B, A, B) | anterior percorre A, B, A e depois devolve 0 | conforme o esperado | passou |
+| T58 | M07 | todas | controlador NULL; reproduzir com música NULL; anterior e avançar sem música | 0 / NULL sem acesso inválido; atual não muda | conforme o esperado | passou |
+| T59 | M07 | player_* | dois controladores independentes | navegar em um não afeta o outro | conforme o esperado | passou |
+| T60 | M07 | player_destruir | músicas no heap; destruir o player | músicas continuam válidas; o player não as libera; sem erro no AddressSanitizer | conforme o esperado | passou |
+| T61 | M07 | player_anterior / player_avancar | 200 músicas: voltar tudo e avançar tudo | ordem correta nos dois sentidos; 0 nos limites | conforme o esperado | passou |
+| T62 | M07 | regressão M01–M06 | `make test_missoes`, `make test` | continuam passando | M02 a M07 passaram; os 6 testes unitários `OK` | passou |
+| T63 | M08 | fila_criar / fila_enfileirar / fila_desenfileirar / fila_frente | enfileirar a, b, c; frente duas vezes; desenfileirar até esvaziar | saída a, b, c (FIFO); frente não remove; NULL na fila vazia | conforme o esperado | passou |
+| T64 | M08 | fila_* | operações intercaladas e reutilização depois de esvaziar | ordem FIFO mantida; a fila volta a funcionar depois de vazia | conforme o esperado | passou |
+| T65 | M08 | fila_* | fila NULL em enfileirar, frente, desenfileirar e destruir | 0 / NULL / NULL / sem falha | conforme o esperado | passou |
+| T66 | M08 | fila_destruir | desenfileirar não libera; destruir com callback libera só as restantes | callback chamado 1 vez (`propriedade`) e 2 vezes (`destruir_com_restantes`) | conforme o esperado | passou |
+| T67 | M08 | fila_enfileirar / fila_desenfileirar | 1000 itens | saída na mesma ordem de entrada | conforme o esperado | passou |
+| T68 | M08 | lse_* (ponteiro `fim`) | remover o único nó; remover o último por chave; inserir no início em lista vazia; inserir ordenado no fim e em empate; sequência mista | ordem e tamanho corretos e inserção no fim continua ligando ao último nó | conforme o esperado | passou |
+| T69 | M08 | lse_* (ponteiro `fim`) | 30 operações mistas comparadas com um modelo em vetor | a lista coincide com o modelo a cada passo | conforme o esperado | passou |
+| T70 | M08 | regressão M01–M07 | `make test_missoes`, `make test` | continuam passando | M02 a M08 passaram; os 6 testes unitários `OK` | passou |
+| T71 | M08 | validação dos testes | defeitos injetados em `lse.c` (não zerar `fim`, não recuar `fim`, não atualizar `fim` em inserir fim, início e ordenado) | `test_m08` e `test_lse_fim` falham em cada um | todos detectados | passou |
 
 ## Casos-limite
 - Estrutura vazia: não se aplica à M01, porque ainda não existe lista. `musica_destruir(NULL)` é seguro (T07).
