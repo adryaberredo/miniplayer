@@ -294,3 +294,70 @@ Mantida a política da LSE: `NULL` como carga se confunde com "fila vazia" em `f
 - `lse_inserir_fim` agora é **O(1)** (usa `fim`); contrato idêntico ao da M04: `1` no sucesso, `0` se `lista == NULL` ou `malloc` falhar, lista intacta em falha.
 - Invariantes sobre `fim`: vazia ⇒ `inicio == fim == NULL`; um nó ⇒ `inicio == fim`; não vazia ⇒ `fim->prox == NULL`. `lse_inserir_inicio`, `lse_inserir_ordenado`, `lse_remover_inicio` e `lse_remover` foram revistas para mantê-los (detalhes em `docs/arquitetura.md`).
 - Testes associados: `missoes/M08/test_m08.c` (`lista_mista`), `tests/test_lse_fim.c`, regressão M03 a M06.
+
+
+## M09 — Fila de reprodução no controlador (`include/player.h`, `src/player.c`)
+
+Todas as operações da M07 foram preservadas. O `t_player` agora guarda também uma `t_fila *` privada; pilhas e fila nunca armazenam `NULL`, e as músicas continuam pertencendo à biblioteca.
+
+### player_enfileirar
+- Nome e assinatura: `int player_enfileirar(t_player *p, t_musica *m)`
+- Pré-condições: `m` é uma referência válida a uma música que a biblioteca ainda possui.
+- Pós-condições: a referência fica no **fim** da fila. Não muda a música atual, o histórico nem o avanço. Duplicatas são permitidas.
+- Retorno: `1` no sucesso; `0` se `p == NULL`, `m == NULL` ou faltar memória (fila intacta).
+- Quem aloca/libera: aloca um nó da fila; a música não é copiada nem liberada.
+- Custo: O(1) (graças ao ponteiro `fim` da M08). Testes: `missoes/M09/test_m09.c` (`limites`, `duplicatas_e_destruicao_com_fila_cheia`, `fifo_grande_e_navegacao`).
+
+### player_proxima
+- Nome e assinatura: `t_musica *player_proxima(const t_player *p)`
+- Pós-condições: consulta a frente da fila **sem retirar** nada.
+- Retorno: a próxima música; `NULL` se a fila estiver vazia ou `p == NULL`.
+- Custo: O(1). Testes: `integracao`, `limites`.
+
+### player_proximo
+- Nome e assinatura: `int player_proximo(t_player *p)`
+- Pré-condições: nenhuma obrigatória.
+- Pós-condições: reproduz a frente da fila (com o mesmo contrato de `player_reproduzir`) e retira **exatamente uma** entrada. Se a frente for diferente da atual: a atual vai para o histórico, a frente vira a atual e o avanço é esvaziado. Se a frente for a **própria atual**: só consome a entrada, sem mudar histórico nem avanço. A primeira reprodução não empilha `NULL`.
+- Retorno: `1` no sucesso; `0` se `p == NULL` ou a fila estiver vazia (nada muda). Se a reprodução falhar (falta de memória no histórico), devolve `0` e preserva fila, atual, histórico e avanço.
+- Quem aloca/libera: aloca no máximo um nó do histórico; libera o nó da fila retirado. Não libera música.
+- Custo: O(k + 1), k = entradas do avanço descartadas quando a música muda.
+- Testes: `integracao`, `limites`, `proximo_igual_a_atual_preserva_pilhas`, `proximo_diferente_invalida_avanco`.
+
+### player_criar e player_destruir (revisão na M09)
+- `player_criar` agora também cria a fila. Se qualquer alocação falhar, libera **tudo** que já havia sido alocado (fila, avanço, histórico e a struct) na ordem inversa, e devolve `NULL`.
+- `player_destruir` libera as duas pilhas, a fila e a struct (`fila_destruir(fila, NULL)`): **nunca** libera músicas, mesmo com entradas restantes na fila. Aceita `NULL`.
+
+### Independência entre fila e navegação
+`player_anterior`, `player_avancar` e `player_reproduzir` **não consomem** a fila; só `player_proximo` retira da fila. Testes: `selecao_direta_e_navegacao_nao_consomem_fila`, `fifo_grande_e_navegacao`.
+
+
+## M10 — Persistência da biblioteca (`include/persistencia.h`, `src/persistencia.c`)
+
+### Formato textual
+Uma música por linha, na ordem da lista, quatro campos separados por `;` e sem cabeçalho: `id;título;artista;duração`.
+
+- `id`: `int` decimal (pode ser negativo, aceita `+`). `duração`: `int` decimal não negativo, em segundos.
+- Título e artista: de 1 a 79 **bytes** (UTF-8 conta por byte), sem `;`, CR, LF ou NUL; nunca são truncados.
+- Aceitos: fim de linha LF ou CRLF e última linha sem quebra. Arquivo de zero bytes = biblioteca vazia. Duplicatas e ordem são preservadas; IDs não precisam ser únicos.
+- Rejeitados: linha vazia, campo extra ou ausente, campo vazio (id, título, artista ou duração), número com espaço, `0x..`, decimal ou fora do intervalo de `int`, CR solitário, NUL embutido, linha com mais de 255 bytes.
+- Limite do formato: não existe escape para `;`; por isso título ou artista com `;` **não podem** ser salvos (o salvar recusa em vez de gravar um arquivo ilegível).
+
+### biblioteca_salvar
+- Nome e assinatura: `int biblioteca_salvar(const t_lse *biblioteca, const char *caminho)`
+- Pré-condições: lista de referências válidas a `t_musica`, sem cargas `NULL`.
+- Pós-condições: o arquivo contém uma linha por música, na ordem da lista. A lista e as músicas **não são alteradas**.
+- Retorno: `1` se todas as escritas e o `fclose` tiverem sucesso; `0` se `biblioteca == NULL`, `caminho == NULL` ou vazio, algum registro for inválido (carga `NULL`, título/artista vazio, longo ou com `;`/CR/LF, duração negativa) ou houver falha de E/S.
+- Todos os registros são validados **antes** de abrir com `"w"`: se algum for inválido, o arquivo existente fica intacto. Um erro de E/S depois da abertura pode deixar arquivo parcial (substituição atômica fica como extensão).
+- Quem aloca/libera: não aloca memória; abre e fecha o arquivo. Custo: O(n) (duas passadas), memória auxiliar O(1).
+- Testes: `missoes/M10/test_m10.c` (corpo principal e `teste_proprio`).
+
+### biblioteca_carregar
+- Nome e assinatura: `t_lse *biblioteca_carregar(const char *caminho)`
+- Pós-condições: devolve uma **nova** lista com uma música por linha, na ordem do arquivo; a lista é dona das músicas.
+- Retorno: a lista (vazia se o arquivo tiver zero bytes) ou `NULL` em qualquer erro: argumento `NULL` ou vazio, arquivo inexistente, linha inválida, falta de memória ou erro de leitura/fechamento. Em erro, o arquivo é fechado e a lista parcial é destruída com `musica_destruir`, sem vazamento.
+- Quem aloca/libera: aloca a lista, cada música e cada nó; quem recebe libera com `lse_destruir(lista, musica_destruir)`. Se `lse_inserir_fim` falhar, a música ainda não inserida é destruída antes de abortar.
+- Custo: O(n) para n músicas de tamanho limitado (inserção no fim O(1)); memória auxiliar O(1) além da lista carregada (buffer de 256 bytes).
+- Não altera nenhuma biblioteca em uso. Testes: `missoes/M10/test_m10.c`.
+
+### Integração e propriedade (aplicação)
+Carregar **antes** de descartar o antigo; se falhar, biblioteca e player antigos ficam intactos. Em sucesso: criar o novo player (antes de descartar o antigo), destruir o player antigo e só então a biblioteca antiga. Na saída: `player_destruir` antes de `lse_destruir(biblioteca, musica_destruir)`. Fila, histórico e música atual **não** são persistidos. Implementado em `demo/demo.c` (`substituir`).

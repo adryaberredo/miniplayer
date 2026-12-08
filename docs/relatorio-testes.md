@@ -72,6 +72,31 @@
 | T69 | M08 | lse_* (ponteiro `fim`) | 30 operações mistas comparadas com um modelo em vetor | a lista coincide com o modelo a cada passo | conforme o esperado | passou |
 | T70 | M08 | regressão M01–M07 | `make test_missoes`, `make test` | continuam passando | M02 a M08 passaram; os 6 testes unitários `OK` | passou |
 | T71 | M08 | validação dos testes | defeitos injetados em `lse.c` (não zerar `fim`, não recuar `fim`, não atualizar `fim` em inserir fim, início e ordenado) | `test_m08` e `test_lse_fim` falham em cada um | todos detectados | passou |
+| T72 | M09 | player_enfileirar | `p == NULL`; música `NULL`; duplicatas (a, a) | `0`, `0`; duplicatas aceitas (`1`, `1`) | conforme o esperado | passou |
+| T73 | M09 | player_proxima | fila vazia, com 2 entradas, `p == NULL`; consulta repetida | `NULL`; frente correta sem retirar; `NULL` | conforme o esperado | passou |
+| T74 | M09 | player_proximo | tabela do enunciado (A; enfileirar B, C; próximo; anterior; avançar; próximo) | atual, próxima, histórico e avanço como na tabela; último avançar falha sem alterar | conforme o esperado | passou |
+| T75 | M09 | player_proximo | fila vazia e `p == NULL` | `0`, nada muda | `0` nos dois casos | passou |
+| T76 | M09 | player_proximo | frente igual à atual (com avanço pendente; e 3 duplicatas seguidas) | consome só uma entrada; histórico e avanço intactos | conforme o esperado | passou |
+| T77 | M09 | player_proximo | frente diferente da atual com avanço pendente | atual = frente; avanço limpo (`avancar` devolve 0); histórico guarda a anterior | conforme o esperado | passou |
+| T78 | M09 | player_reproduzir/anterior/avancar | seleção direta e navegação com fila cheia | a fila não é consumida em nenhum caso | conforme o esperado | passou |
+| T79 | M09 | player_enfileirar/proximo/anterior/avancar | 50 músicas: 50 `proximo`, 49 `anterior`, 49 `avancar` | ordem FIFO e navegação sem erro; ao final fila vazia | conforme o esperado | passou |
+| T80 | M09 | player_destruir | fila não vazia; dois players independentes; músicas na pilha | músicas intactas; sem vazamento (ASan) | `a.id == 1`, `b.id == 2`; sem erros | passou |
+| T81 | M09 | player_criar / proximo / enfileirar / anterior / avancar / reproduzir | falha forçada de cada `malloc` (`tests/inj_falha_alocacao.c`) | `NULL` sem nada alocado; demais operações devolvem 0 e preservam fila, atual, histórico e avanço | conforme o esperado (7 mallocs verificados) | passou |
+| T82 | M09 | regressão M02–M08 | `make test_missoes`, `make test` | continuam passando | M02 a M10 passaram; 6 testes unitários `OK` | passou |
+| T83 | M09 | validação dos testes | 6 defeitos injetados em `player.c` | os testes M09 falham em todos | os 6 foram detectados | passou |
+| T84 | M10 | biblioteca_salvar / carregar | lista vazia, depois arquivo de zero bytes | salvar `1`; carregar devolve lista vazia | conforme o esperado | passou |
+| T85 | M10 | formato | 3 músicas com duplicata; primeira linha do arquivo | `1;Aquarela;Toquinho;240`; ordem e duplicata preservadas ao recarregar | conforme o esperado | passou |
+| T86 | M10 | biblioteca_carregar | CRLF e última linha sem quebra | lista com 2 ou 3 músicas | conforme o esperado | passou |
+| T87 | M10 | biblioteca_carregar | linhas inválidas (campo extra, ausente, vazio; `x`, `0x10`, `1.5`, `+`, espaço; overflow de `int`; linha vazia; CR solitário) | `NULL` em todas | `NULL` em todas | passou |
+| T88 | M10 | biblioteca_carregar | título e artista com 79 e 80 bytes; linha com 300 bytes; NUL embutido | 79 aceito; 80, linha longa e NUL rejeitados | conforme o esperado | passou |
+| T89 | M10 | biblioteca_carregar | `INT_MIN`, `INT_MAX`, `+5`, duração `0`, UTF-8 | aceitos, com valores corretos | conforme o esperado | passou |
+| T90 | M10 | biblioteca_salvar | registro inválido no fim (título vazio, duração negativa, `;`, CR, LF, sem `\0`, carga `NULL`) | `0`; arquivo existente preservado | `0` e arquivo intacto nos 7 casos | passou |
+| T91 | M10 | biblioteca_salvar / carregar | argumentos `NULL`; caminho vazio; pasta inexistente; arquivo inexistente | `0` / `NULL` | conforme o esperado | passou |
+| T92 | M10 | biblioteca_salvar / carregar | salvar não altera a lista; duas cargas do mesmo arquivo | lista igual; listas independentes (ponteiros distintos) | conforme o esperado | passou |
+| T93 | M10 | biblioteca_carregar | erro na 4ª linha (3 músicas já criadas); falha forçada de cada `malloc` | `NULL`; lista parcial liberada; arquivo fechado | sem vazamento (ASan e harness) | passou |
+| T94 | M10 | demonstração | `./build/demo salvar` e, em outra execução, `./build/demo carregar` | mesmas 3 músicas; arquivo inexistente falha e preserva o estado | conforme o esperado | passou |
+| T95 | M10 | regressão M02–M09 | `make test_missoes`, `make test` | continuam passando | M02 a M10 passaram; 6 testes unitários `OK` | passou |
+| T96 | M10 | validação dos testes | 9 defeitos injetados em `persistencia.c` | os testes M10 falham em todos | 8 detectados; 1 equivalente (duração negativa no carregar é recusada também por `musica_criar`) | passou |
 
 ## Casos-limite
 - Estrutura vazia: não se aplica à M01, porque ainda não existe lista. `musica_destruir(NULL)` é seguro (T07).
@@ -144,3 +169,23 @@
 - Falha de alocação: não simulada; o nó é alocado antes de qualquer ligação, então a lista (e o `fim`) ficam intactos (conferido lendo `src/lse.c`). `fila_criar` libera a struct se `lse_criar` falhar.
 - Comandos: `make test_m08`, `make test_missoes` (M02–M08), `make test`. Verificação extra com `-fsanitize=address,undefined`, sem erros nem vazamentos.
 - Complexidade: `fila_enfileirar` passou de O(n) para O(1) (justificado por inspeção: `lse_inserir_fim` não tem laço); `desenfileirar`/`frente` O(1); `destruir` O(n).
+
+
+## M09 — Casos-limite e memória
+- Fila vazia: `player_proxima` devolve `NULL` e `player_proximo` devolve 0 sem alterar nada (T73, T75). Um elemento: T74. Muitos elementos: 50 músicas (T79).
+- Entradas inválidas: `player_enfileirar(NULL, ...)` e `player_enfileirar(p, NULL)` devolvem 0; `player_proxima(NULL)` e `player_proximo(NULL)` (T72, T73, T75).
+- Duplicatas na fila e frente igual à atual: T72, T76. Frente diferente: T77.
+- Independência: `anterior`, `avancar` e a seleção direta não consomem a fila (T78).
+- Propriedade: `player_destruir` nunca libera músicas, com fila cheia ou vazia (T80).
+- Falha de alocação: os testes do kit não a simulam. Explicamos a ordem das operações em `docs/arquitetura.md` (consulta → reproduz → só então retira) e conferimos com `tests/inj_falha_alocacao.c`, que faz falhar cada `malloc` (T81). Com a ordem invertida de propósito, os testes normais continuam passando e só o harness acusa o erro.
+- Comandos: `make test_m09`, `make test_missoes` (M02–M10), `make test`; verificação extra com `-fsanitize=address,undefined`, sem erros nem vazamentos. Harness: ver o cabeçalho de `tests/inj_falha_alocacao.c` (Linux/GNU ld).
+- Problemas: `test_m07` e `test_player` deixaram de linkar até listar `src/fila.c` nas regras do `Makefile` (T82).
+
+## M10 — Casos-limite e memória
+- Estrutura vazia: biblioteca vazia grava arquivo de zero bytes e volta como lista vazia (T84). Um elemento: título de 79 bytes (T88).
+- Entradas inválidas: argumentos `NULL`, caminho vazio, pasta inexistente, arquivo inexistente (T91); registros inválidos na lista (T90); arquivo malformado (T87, T88).
+- Limites numéricos: `INT_MIN`, `INT_MAX`, `+`, overflow (T87, T89). Fim de linha: LF, CRLF, última linha sem quebra, linha vazia (T86, T87).
+- Memória: erro depois de várias músicas criadas libera a lista parcial e fecha o arquivo (T93); salvar não aloca nem altera a lista (T92).
+- Limites do formato: `;` não pode aparecer em título/artista (o salvar recusa); limite de 79 bytes e não de letras; arquivo parcial possível se a E/S falhar depois de aberto. Escrita tardia (disco cheio) não foi simulada.
+- Comandos: `make test_m10`, `make test_missoes`, `make test`, `make demo`; verificação extra com `-fsanitize=address,undefined`, sem erros nem vazamentos.
+- Validação dos testes: defeitos injetados em `persistencia.c` (aceitar espaço em número, não remover o CR do CRLF, salvar sem validar antes, aceitar campo extra, aceitar título longo, não liberar a lista parcial, aceitar linha vazia, recusar última linha sem quebra); todos detectados (T96).

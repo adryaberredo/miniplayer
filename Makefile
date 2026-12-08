@@ -16,7 +16,7 @@ $(BUILD)/test_pilha: tests/test_pilha.c src/pilha.c src/lse.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
 $(BUILD)/test_fila: tests/test_fila.c src/fila.c src/lse.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
-$(BUILD)/test_player: tests/test_player.c src/player.c src/musica.c src/pilha.c src/lse.c | $(BUILD)
+$(BUILD)/test_player: tests/test_player.c src/player.c src/musica.c src/pilha.c src/fila.c src/lse.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
 $(BUILD)/test_lse_fim: tests/test_lse_fim.c src/lse.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
@@ -39,3 +39,9 @@ TESTES_MISSOES := $(patsubst missoes/M%/Makefile.incremental,test_m%,$(ARQUIVOS_
 
 # Executa todos os testes das missões instaladas.
 test_missoes: $(TESTES_MISSOES)
+
+# M09/M10: programa de demonstracao (player + fila + persistencia).
+$(BUILD)/demo: demo/demo.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c src/persistencia.c include/player.h include/persistencia.h | $(BUILD)
+	$(CC) $(CFLAGS) demo/demo.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c src/persistencia.c -o $@
+.PHONY: demo
+demo: $(BUILD)/demo

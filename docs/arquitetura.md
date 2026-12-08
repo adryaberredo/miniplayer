@@ -169,3 +169,59 @@ MiniPlayer → (LSE, Pilha, Fila) → LSE → t_elem interno.
 
   O ponteiro extra custa O(1) de espaço por lista. Testes funcionais não provam complexidade: a justificativa é a leitura do código.
 - **Integração da fila com o player:** fica para a M09; `player.c` ainda não usa `fila.h`.
+
+
+## M09 — Fila de reprodução integrada ao `player` (`include/player.h`, `src/player.c`)
+- **Representação privada:** `struct player { t_musica *atual; t_pilha *historico; t_pilha *avanco; t_fila *fila; }`. O `player` usa só `pilha.h` e `fila.h`; nenhum nó ou lista interna é acessado. `player.h` só ganhou três declarações.
+- **Quem possui o quê:**
+  ```
+  biblioteca (LSE) ──possui──> t_musica
+  player ── atual ───────────> (referencia)
+  player ── historico/avanco/fila ──> (referencias; so os NOS sao do player)
+  ```
+  `player_destruir` libera só estruturas; as músicas só são liberadas pela biblioteca.
+- **Simulação do enunciado** (histórico e avanço: base → topo; fila: frente → fim):
+
+  | Ação | Histórico | Atual | Avanço | Fila |
+  |---|---|---|---|---|
+  | Reproduzir A | — | A | — | — |
+  | Enfileirar B, C | — | A | — | B, C |
+  | Próximo | A | B | — | C |
+  | Anterior | — | A | B | C |
+  | Próximo | A | C | — | — |
+  | Avançar | A | C | — | — (falha, nada muda) |
+
+  `demo/demo.c m09` reproduz exatamente esta tabela. *Avançar no histórico não é consumir a fila:* o avanço guarda músicas já tocadas e desfeitas; a fila guarda músicas futuras.
+- **Ordem das operações em `player_proximo`** (preserva o estado sem simular `malloc`):
+  1. **consulta** a frente com `fila_frente` (não remove nada);
+  2. chama `player_reproduzir(p, frente)`, a **única** etapa que pode falhar (o `malloc` do nó do histórico). Ela própria só altera `atual` e esvazia o avanço *depois* de empilhar com sucesso, então uma falha deixa tudo como estava;
+  3. só então chama `fila_desenfileirar`, que apenas desliga e libera um nó e **não pode falhar**.
+
+  Se a ordem fosse invertida (retirar antes de reproduzir), uma falha de memória perderia a música da fila sem tocá-la. Verificamos isso com `tests/inj_falha_alocacao.c`, que faz falhar cada `malloc`: com o código atual, fila, atual, histórico e avanço ficam intactos; com a ordem invertida de propósito, o harness acusa o erro (os testes normais não percebem).
+- **Criação sem vazamento:** `player_criar` aloca struct → histórico → avanço → fila; cada falha libera, na ordem inversa, o que já existia (7 `malloc`s no total; falha em cada um libera tudo, conferido pelo harness).
+- **Reuso dos contratos anteriores:** se a frente já é a atual, `player_reproduzir` devolve 1 sem mexer em histórico/avanço e `player_proximo` só consome a entrada. Selecionar outra música invalida o avanço.
+- **Custos:** `player_enfileirar` e `player_proxima` O(1) (a M08 tornou `lse_inserir_fim` O(1)); `player_proximo` O(k + 1), k = entradas do avanço descartadas; `anterior`/`avancar` O(1); `player_destruir` O(h + a + q).
+- **Efeito no build:** como `player.c` agora depende de `fila.c`, as regras de `build/test_m07_incremental` (`missoes/M07/Makefile.incremental`) e de `build/test_player` (`Makefile`) passaram a listar `src/fila.c` (e `include/fila.h`). Os testes não mudaram.
+
+
+## M10 — Persistência da biblioteca (`include/persistencia.h`, `src/persistencia.c`)
+- **O que se persiste:** só a biblioteca (id, título, artista, duração). Fila, histórico e música atual **não** são salvos; cada sessão começa com um player vazio. Nada de ponteiros, nós ou `fwrite` de structs: arquivo textual portável, uma música por linha.
+- **Formato** (detalhes e limites em `docs/contratos.md`): `id;título;artista;duração`, campos separados por `;`, sem escape. Exemplo:
+  ```
+  1;Aquarela;Toquinho;240
+  2;Asa Branca;Luiz Gonzaga;180
+  ```
+- **Salvar (Etapa A).** `lse_percorrer` só entrega a carga ao callback; por isso o `FILE *` e dois indicadores (`erro`, `invalido`) ficam numa variável estática privada (`ctx`), **reinicializada a cada chamada**. A solução é sequencial: não é reentrante nem thread-safe. Fluxo: (1) percurso de **validação** sem abrir o arquivo; (2) só se tudo for válido, `fopen("w")`; (3) percurso de gravação conferindo o retorno de cada `fprintf`; (4) `ferror` e `fclose`. Validar antes de abrir evita apagar o arquivo bom por causa de um registro ruim.
+- **Carregar (Etapa B).** Lê com `fgetc`, byte a byte, num buffer de 256 bytes (um registro válido ocupa no máximo 184 bytes com CRLF), o que permite detectar linha longa e NUL embutido. Separa os 4 campos sem perder campos vazios, valida (`strtol` com verificação de intervalo e consumo total; sinal opcional; sem espaços) e só então chama `musica_criar` e `lse_inserir_fim` (preserva a ordem). Rejeita linha vazia, campo extra ou ausente e números inválidos.
+- **Limpeza em falha.** Qualquer erro (linha inválida, `musica_criar` ou `lse_inserir_fim` falhando, erro de leitura ou de `fclose`) leva ao mesmo caminho: se a música ainda não entrou na lista ela é destruída; depois `lse_destruir(lista, musica_destruir)` libera as músicas e os nós já inseridos, o arquivo é fechado e a função devolve `NULL`. A entrada nunca altera a biblioteca em uso. Verificado com `tests/inj_falha_alocacao.c` (falha em cada um dos 7 `malloc`s: nada fica alocado e nenhum descritor vaza) e com AddressSanitizer (arquivo inválido na 4ª linha).
+- **Troca segura da biblioteca na aplicação** (`demo/demo.c`, função `substituir`): (1) carregar a nova; se falhar, nada muda; (2) criar o player novo (se falhar, destruir a lista nova); (3) só então destruir o player antigo, **depois** a biblioteca antiga (as referências do player nunca apontam para música já liberada). Na saída: player antes da biblioteca.
+  ```
+  carregar(novo) ──falhou──> mantem biblioteca e player antigos
+        │ ok
+  player_criar ──falhou──> destroi lista nova, mantem antigos
+        │ ok
+  player_destruir(antigo) → lse_destruir(biblioteca antiga) → troca ponteiros
+  ```
+- **Custos:** salvar e carregar O(n) para n músicas de tamanho limitado (inserção no fim O(1) por causa da M08); memória auxiliar O(1) além da lista carregada.
+- **Limites do formato e da solução:** sem escape de `;` (títulos com `;` são recusados); texto em bytes (UTF-8 funciona, mas o limite de 79 é em bytes, não em letras); em Windows, o modo texto troca `\n` por `\r\n` ao gravar (o carregar aceita os dois); erro de E/S no meio do salvar pode deixar arquivo parcial; contexto estático do salvar não é reentrante.
+- **Demonstração (duas execuções):** `make demo`; `./build/demo salvar build/biblioteca.txt`; `./build/demo carregar build/biblioteca.txt`; `./build/demo carregar build/nao_existe.txt` (falha, preserva o estado).
