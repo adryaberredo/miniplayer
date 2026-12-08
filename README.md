@@ -1,5 +1,8 @@
 # MiniPlayer — ICC002 (2026/2)
-Projeto integrador progressivo, em duplas, em C. Reprodução **simulada**.
+Projeto integrador progressivo em C da disciplina Algoritmos e Estrutura de Dados I ministrada pelo professor Cesar Melo. Reprodução **simulada**.
+- Integrantes:
+  * Adrya Vieira
+  * Hágata Rodrigues
 
 ## Compilação
 `make` e `./build/miniplayer`.
@@ -30,6 +33,3 @@ Projeto integrador progressivo, em duplas, em C. Reprodução **simulada**.
 - Antes de liberar uma música, remover referências a ela de fila e histórico.
 - O player (M07) guarda só ponteiros para músicas e `player_destruir` nunca as libera. A fila devolve a carga em `fila_desenfileirar` sem liberar; `fila_destruir(fila, NULL)` libera só nós.
 - A pilha guarda só o ponteiro da carga, sem copiá-la; `pilha_desempilhar` devolve a carga sem liberar. `pilha_destruir(pilha, NULL)` libera apenas nós, lista e pilha, e é o que o histórico deve usar, pois as músicas pertencem à biblioteca.
-
-## Como documentar
-Preencher `docs/arquitetura.md`, `docs/contratos.md`, `docs/diario-de-bordo.md` e `docs/relatorio-testes.md` a cada missão. Ver `GUIA_ESTUDANTE.md`.
