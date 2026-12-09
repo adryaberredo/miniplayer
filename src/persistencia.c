@@ -146,7 +146,7 @@ static int parse_registro(char *linha, int *id, const char **titulo,
 
 t_lse *biblioteca_carregar(const char *caminho) {
     if (caminho == NULL || caminho[0] == '\0') return NULL;
-    FILE *f = fopen(caminho, "r");
+    FILE *f = fopen(caminho, "rb");
     if (f == NULL) return NULL;
 
     t_lse *lista = lse_criar();

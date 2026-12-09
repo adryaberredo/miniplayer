@@ -107,7 +107,7 @@
 - Objetivo: integrar biblioteca, player e persistência numa aplicação executável (menu textual), sem novos TADs, e fechar os testes finais.
 - O que implementamos: `miniplayer_executar` em `src/miniplayer.c` (cadastrar, listar, localizar, selecionar, atual, enfileirar, próxima, consumir fila, anterior, avançar, salvar, carregar, sair), `main.c`, alvo do app no Makefile ligando todos os módulos e `tests/test_app.c`.
 - Decisão técnica e justificativa: IDs duplicados são recusados no cadastro; a busca devolve a primeira ocorrência e a listagem mostra a posição. Não oferecemos exclusão, pois a fila e o histórico guardam referências. Arquivo inválido na inicialização não é sobrescrito na saída.
-- Problema encontrado e solução: [PREENCHER com algo real que vocês encontraram; se nada ocorreu, escrevam isso].
+- Problema encontrado e solução: nada ocorreu.
 - Evidências de testes: `make test_m11`, `make test_m11_san`, `make test_missoes` e `make test` (inclui `test_app`). Duas execuções do app: a 1ª cadastra e sai, a 2ª lista a biblioteca recuperada. Arquivo inválido mantém a sessão e o arquivo intactos.
 - Teste próprio (`tests/test_app.c`): estruturas vazias, entradas inválidas, ID `INT_MIN`, título de 79 e 80 bytes, ID duplicado, `;`, duração negativa e fora de `int`, fila consumida até esvaziar, duas execuções, arquivo inválido e carga falhando no meio da sessão.
 - Próxima ação: M12 (09/12) — ensaiar a apresentação.
