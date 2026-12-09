@@ -97,6 +97,13 @@
 | T94 | M10 | demonstração | `./build/demo salvar` e, em outra execução, `./build/demo carregar` | mesmas 3 músicas; arquivo inexistente falha e preserva o estado | conforme o esperado | passou |
 | T95 | M10 | regressão M02–M09 | `make test_missoes`, `make test` | continuam passando | M02 a M10 passaram; 6 testes unitários `OK` | passou |
 | T96 | M10 | validação dos testes | 9 defeitos injetados em `persistencia.c` | os testes M10 falham em todos | 8 detectados; 1 equivalente (duração negativa no carregar é recusada também por `musica_criar`) | passou |
+| T97 | M11 | integração (kit) | `make test_m11` | A, B, C: próximo/anterior/avançar, salvar, recarregar | `M11: integracao aprovada` | passou |
+| T98 | M11 | sanitizadores | `make test_m11_san` | sem diagnósticos no teste de integração e no teste da aplicação | `M11: integracao aprovada` e `test_app: OK`, sem diagnósticos | passou |
+| T99 | M11 | teste próprio | `make test` (`test_app`) | `test_app: OK` | `test_app: OK` | passou |
+| T100 | M11 | duas execuções | primeira execução salva; segundo processo lista | mesmas músicas, mesma ordem e player vazio | duas músicas recuperadas; `Atual: (nenhuma)` | passou |
+| T101 | M11 | arquivo inválido | arquivo contendo `lixo` | sessão vazia; arquivo intacto | aviso de arquivo inválido, biblioteca vazia e conteúdo original preservado | passou |
+| T102 | M11 | regressão | `make test_missoes`, `make test` | M02–M11 passam | M02 a M11 aprovadas; todos os testes unitários e `test_app` passaram | passou |
+
 
 ## Casos-limite
 - Estrutura vazia: não se aplica à M01, porque ainda não existe lista. `musica_destruir(NULL)` é seguro (T07).
@@ -189,3 +196,13 @@
 - Limites do formato: `;` não pode aparecer em título/artista (o salvar recusa); limite de 79 bytes e não de letras; arquivo parcial possível se a E/S falhar depois de aberto. Escrita tardia (disco cheio) não foi simulada.
 - Comandos: `make test_m10`, `make test_missoes`, `make test`, `make demo`; verificação extra com `-fsanitize=address,undefined`, sem erros nem vazamentos.
 - Validação dos testes: defeitos injetados em `persistencia.c` (aceitar espaço em número, não remover o CR do CRLF, salvar sem validar antes, aceitar campo extra, aceitar título longo, não liberar a lista parcial, aceitar linha vazia, recusar última linha sem quebra); todos detectados (T96).
+
+
+## M11 — Casos-limite e memória
+- Limites: ID `INT_MIN`; título de 79 bytes aceito e de 80 bytes recusado; duração negativa ou fora do intervalo de `int`; ponto e vírgula no título. IDs duplicados são recusados no cadastro.
+- Memória: `make test_m11_san` compila e executa o teste de integração e o teste próprio da aplicação com AddressSanitizer e UndefinedBehaviorSanitizer. Nos testes executados com GCC e Clang em Linux, não foram apresentados diagnósticos. A detecção de vazamentos depende do suporte do compilador e da plataforma.
+- Verificação de persistência: duas execuções independentes do aplicativo recuperaram a mesma biblioteca, preservando a ordem, com o player vazio na segunda execução.
+- Arquivo inválido: o aplicativo iniciou com a biblioteca vazia e preservou o conteúdo original do arquivo inválido.
+- Limitações: falhas de alocação e de escrita tardia específicas da aplicação não foram simuladas; reprodução simulada; sem exclusão de músicas.
+- Comandos: `make`, `make test`, `make test_m11`, `make test_m11_san` e `make test_missoes`.
+- Ferramenta específica do macOS: `leaks` pode ser utilizada como verificação adicional, mas não é requisito para integrantes que utilizam outros sistemas operacionais.

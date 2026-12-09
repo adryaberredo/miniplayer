@@ -6,8 +6,9 @@ APP = $(BUILD)/miniplayer
 all: $(APP)
 $(BUILD):
 	mkdir -p $(BUILD)
-$(APP): src/main.c src/miniplayer.c include/miniplayer.h | $(BUILD)
-	$(CC) $(CFLAGS) src/main.c src/miniplayer.c -o $@
+APP_SRC = src/main.c src/miniplayer.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c src/persistencia.c
+$(APP): $(APP_SRC) $(wildcard include/*.h) | $(BUILD)
+	$(CC) $(CFLAGS) $(APP_SRC) -o $@
 $(BUILD)/test_musica: tests/test_musica.c src/musica.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
 $(BUILD)/test_lse: tests/test_lse.c src/lse.c | $(BUILD)
@@ -20,7 +21,9 @@ $(BUILD)/test_player: tests/test_player.c src/player.c src/musica.c src/pilha.c 
 	$(CC) $(CFLAGS) $^ -o $@
 $(BUILD)/test_lse_fim: tests/test_lse_fim.c src/lse.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -o $@
-TESTES_UNIT = $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_lse_fim $(BUILD)/test_pilha $(BUILD)/test_fila $(BUILD)/test_player
+$(BUILD)/test_app: tests/test_app.c src/miniplayer.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c src/persistencia.c $(wildcard include/*.h) | $(BUILD)
+	$(CC) $(CFLAGS) tests/test_app.c src/miniplayer.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c src/persistencia.c -o $@
+TESTES_UNIT = $(BUILD)/test_app $(BUILD)/test_musica $(BUILD)/test_lse $(BUILD)/test_lse_fim $(BUILD)/test_pilha $(BUILD)/test_fila $(BUILD)/test_player
 test: $(TESTES_UNIT)
 	@set -e; for t in $(TESTES_UNIT); do echo "== $$t =="; ./$$t; done
 clean:

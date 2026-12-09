@@ -101,3 +101,13 @@
 - Limpeza em falha e limites: ver `docs/arquitetura.md`. Os testes não injetam falhas de alocação ou de escrita tardia; `tests/inj_falha_alocacao.c` faz falhar cada `malloc` do carregar e confirma que nada fica alocado e que o arquivo é fechado. Escrita tardia (disco cheio) não foi simulada; o código só confere os retornos.
 - Evidências de testes: `make test_m10` imprime `M10: testes passaram`; `make test_missoes` roda M02 a M10; `make test` passa; AddressSanitizer/UBSan sem erros. Demonstração: `./build/demo salvar build/biblioteca.txt` e, em outra execução, `./build/demo carregar build/biblioteca.txt` listam as mesmas 3 músicas; com arquivo inexistente a carga falha e o estado antigo é preservado. Validamos os testes com defeitos injetados em `persistencia.c` (número com espaço, CR no CRLF, salvar sem validar, campo extra, título longo, lista parcial vazando, linha vazia aceita, última linha sem quebra recusada); todos detectados. A checagem de duração negativa no carregar é redundante com `musica_criar` (que já recusa), por isso remover só ela não muda o resultado.
 - Próxima ação: M11 (07/12) — integração e testes finais.
+
+## Missão M11 — 07/12
+- Integrantes e papéis: Adrya (codificou) e Hagata (revisou).
+- Objetivo: integrar biblioteca, player e persistência numa aplicação executável (menu textual), sem novos TADs, e fechar os testes finais.
+- O que implementamos: `miniplayer_executar` em `src/miniplayer.c` (cadastrar, listar, localizar, selecionar, atual, enfileirar, próxima, consumir fila, anterior, avançar, salvar, carregar, sair), `main.c`, alvo do app no Makefile ligando todos os módulos e `tests/test_app.c`.
+- Decisão técnica e justificativa: IDs duplicados são recusados no cadastro; a busca devolve a primeira ocorrência e a listagem mostra a posição. Não oferecemos exclusão, pois a fila e o histórico guardam referências. Arquivo inválido na inicialização não é sobrescrito na saída.
+- Problema encontrado e solução: [PREENCHER com algo real que vocês encontraram; se nada ocorreu, escrevam isso].
+- Evidências de testes: `make test_m11`, `make test_m11_san`, `make test_missoes` e `make test` (inclui `test_app`). Duas execuções do app: a 1ª cadastra e sai, a 2ª lista a biblioteca recuperada. Arquivo inválido mantém a sessão e o arquivo intactos.
+- Teste próprio (`tests/test_app.c`): estruturas vazias, entradas inválidas, ID `INT_MIN`, título de 79 e 80 bytes, ID duplicado, `;`, duração negativa e fora de `int`, fila consumida até esvaziar, duas execuções, arquivo inválido e carga falhando no meio da sessão.
+- Próxima ação: M12 (09/12) — ensaiar a apresentação.

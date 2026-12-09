@@ -225,3 +225,13 @@ MiniPlayer → (LSE, Pilha, Fila) → LSE → t_elem interno.
 - **Custos:** salvar e carregar O(n) para n músicas de tamanho limitado (inserção no fim O(1) por causa da M08); memória auxiliar O(1) além da lista carregada.
 - **Limites do formato e da solução:** sem escape de `;` (títulos com `;` são recusados); texto em bytes (UTF-8 funciona, mas o limite de 79 é em bytes, não em letras); em Windows, o modo texto troca `\n` por `\r\n` ao gravar (o carregar aceita os dois); erro de E/S no meio do salvar pode deixar arquivo parcial; contexto estático do salvar não é reentrante.
 - **Demonstração (duas execuções):** `make demo`; `./build/demo salvar build/biblioteca.txt`; `./build/demo carregar build/biblioteca.txt`; `./build/demo carregar build/nao_existe.txt` (falha, preserva o estado).
+
+## M11 — Integração e testes finais (`src/miniplayer.c`, `src/main.c`)
+
+- Nenhum TAD novo. `miniplayer.c` é só a camada de aplicação: um menu textual sobre `lse` (biblioteca), `player` (atual, histórico, avanço e fila) e `persistencia` (arquivo M10). `main.c` só chama `miniplayer_executar` com `stdin`/`stdout` e o arquivo `biblioteca.txt` (ou o primeiro argumento).
+- Propriedade: biblioteca dona das músicas; player só referencia. Pilha e fila compõem a LSE com nós privados.
+- Troca de sessão (`substituir`): carregar nova biblioteca → criar novo player → só então destruir o player antigo e depois a biblioteca antiga. Falha em qualquer etapa preserva a sessão.
+- Saída: salvar, destruir o player e depois a biblioteca.
+- Se o arquivo existe mas é inválido na inicialização, a sessão começa vazia e o arquivo não é sobrescrito automaticamente (evita perder a biblioteca por um erro de arquivo).
+- Fila e histórico não são persistidos; só a biblioteca.
+- Limitações: reprodução simulada; sem exclusão de músicas; título/artista não podem ter `;`; falhas de alocação e de escrita tardia não foram simuladas no app.

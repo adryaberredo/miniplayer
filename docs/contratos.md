@@ -361,3 +361,17 @@ Uma música por linha, na ordem da lista, quatro campos separados por `;` e sem 
 
 ### Integração e propriedade (aplicação)
 Carregar **antes** de descartar o antigo; se falhar, biblioteca e player antigos ficam intactos. Em sucesso: criar o novo player (antes de descartar o antigo), destruir o player antigo e só então a biblioteca antiga. Na saída: `player_destruir` antes de `lse_destruir(biblioteca, musica_destruir)`. Fila, histórico e música atual **não** são persistidos. Implementado em `demo/demo.c` (`substituir`).
+
+## M11 — Aplicação integrada (`include/miniplayer.h`, `src/miniplayer.c`)
+
+### `int miniplayer_executar(FILE *in, FILE *out, const char *caminho)`
+- Pré: `in`, `out` e `caminho` válidos.
+- Pós: lê comandos de `in` até a opção 0 ou o fim da entrada; escreve em `out`. Ao iniciar, se `caminho` existe, tenta carregar a biblioteca; se falhar, avisa, começa vazia e não sobrescreve o arquivo ao sair. Ao sair, salva a biblioteca.
+- Retorno: 0 em saída normal; 1 se não conseguiu iniciar (sem memória) ou se o salvar final falhou no fim da entrada.
+- Propriedade: a biblioteca (lista) é dona das músicas; o player só guarda referências. Sempre destrói o player antes da biblioteca (na troca por carga e na saída).
+- Entrada inválida (opção desconhecida, número inválido, texto fora das regras, ID inexistente ou duplicado) é rejeitada com mensagem; nada é alterado e o programa não encerra.
+- Troca por carga (opção 12): carrega a nova biblioteca e cria o novo player antes de descartar os antigos; se algo falhar, a sessão fica intacta.
+- IDs duplicados: o cadastro recusa ID já existente. Arquivos carregados podem ter duplicatas (M10 permite); a busca devolve a primeira ocorrência e a listagem mostra a posição (`#n`) para distinguir.
+- Exclusão de músicas não é oferecida, o que evita referências soltas no player.
+- Custo: cadastro, busca e listagem O(n); salvar e carregar O(n).
+- Testes: `tests/test_app.c`, `missoes/M11/test_m11.c`.

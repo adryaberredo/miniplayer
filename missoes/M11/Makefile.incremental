@@ -1,0 +1,31 @@
+
+M11_CFLAGS := -std=c11 -Wall -Wextra -Wpedantic -g -Iinclude
+
+M11_SRC := missoes/M11/test_m11.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c src/persistencia.c
+
+M11_APP_SRC := tests/test_app.c src/miniplayer.c src/player.c src/pilha.c src/fila.c src/lse.c src/musica.c src/persistencia.c
+
+M11_HDR := $(wildcard include/*.h)
+
+TESTES_MISSOES += test_m11
+
+.PHONY: test_m11 test_m11_san
+
+build/test_m11_incremental: $(M11_SRC) $(M11_HDR)
+	@mkdir -p build
+	$(CC) $(M11_CFLAGS) $(CFLAGS) $(M11_SRC) $(LDFLAGS) -o $@
+
+test_m11: build/test_m11_incremental
+	./build/test_m11_incremental
+
+build/test_m11_san: $(M11_SRC) $(M11_HDR)
+	@mkdir -p build
+	$(CC) $(M11_CFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer $(M11_SRC) $(LDFLAGS) -o $@
+
+build/test_app_san: $(M11_APP_SRC) $(M11_HDR)
+	@mkdir -p build
+	$(CC) $(M11_CFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer $(M11_APP_SRC) $(LDFLAGS) -o $@
+
+test_m11_san: build/test_m11_san build/test_app_san
+	./build/test_m11_san
+	./build/test_app_san
