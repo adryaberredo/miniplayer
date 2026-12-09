@@ -92,7 +92,7 @@
 
 
 ## Missão M10 — 04/12
-- Integrantes e papéis: [PREENCHER: nome] (codificou) e [PREENCHER: nome] (revisou).
+- Integrantes e papéis: Adrya (codificou) e Hagata (revisou).
 - Objetivo: salvar a biblioteca em arquivo textual e reconstruí-la em outra execução, sem persistir fila, histórico nem música atual.
 - O que implementamos: `include/persistencia.h` e `src/persistencia.c`. `biblioteca_salvar` valida todos os registros num percurso (`lse_percorrer`, contexto estático privado), só então abre com `"w"`, confere cada `fprintf`, `ferror` e `fclose`. `biblioteca_carregar` lê byte a byte com `fgetc` (limite de 256 bytes por linha, detecta NUL), separa os quatro campos sem perder vazios, valida com `strtol` (intervalo e consumo total) e insere com `lse_inserir_fim`. Em qualquer erro, destrói a música ainda não inserida e a lista parcial com `musica_destruir` e fecha o arquivo. `demo/demo.c` mostra salvar, encerrar e carregar em outra execução, com troca segura de biblioteca e player.
 - Teste próprio (`teste_proprio` em `test_m10.c`): limites de `int` (`INT_MIN`, `INT_MAX`, sinal `+`), título/artista com 79 bytes (aceito) e 80 (rejeitado), UTF-8, CRLF e última linha sem quebra, zero bytes, 20 arquivos inválidos (espaço em número, `0x10`, decimal, vazio, campo extra, CR solitário...), registros que o salvar recusa **sem apagar** o arquivo existente (título vazio, duração negativa, `;`, CR, LF, título sem `\0`, carga `NULL`), caminho vazio ou inexistente, e independência de duas cargas do mesmo arquivo.
